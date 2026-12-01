@@ -1,0 +1,56 @@
+{
+  "service": "member-service",
+  "endpoint": "http://<host>:8001/metrics",
+  "description": "Prometheus metrics exposed by member-service on /metrics. Use for scrape configs, alert rules, SLOs and Grafana dashboards.",
+  "metrics": [
+    {
+      "name": "http_requests_total",
+      "type": "counter",
+      "labels": [
+        "service",
+        "method",
+        "path",
+        "status"
+      ],
+      "use": "Traffic and error rate. path is the route template, e.g. /api/classes/sessions/:id/book",
+      "example_query": "sum by (service) (rate(http_requests_total{status=~\"5..\"}[5m])) / sum by (service) (rate(http_requests_total[5m]))"
+    },
+    {
+      "name": "http_request_duration_seconds",
+      "type": "histogram",
+      "labels": [
+        "service",
+        "method",
+        "path"
+      ],
+      "use": "Latency, p95 for the service level",
+      "example_query": "histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket[5m])))"
+    },
+    {
+      "name": "fitops_member_signups_total",
+      "type": "counter",
+      "labels": [],
+      "use": "New members per hour or day",
+      "example_query": "increase(fitops_member_signups_total[1d])"
+    },
+    {
+      "name": "fitops_member_logins_total",
+      "type": "counter",
+      "labels": [
+        "result"
+      ],
+      "values": {
+        "result": [
+          "ok",
+          "failed"
+        ]
+      },
+      "use": "Login success and failure; a spike in failed can mean an attack",
+      "example_query": "rate(fitops_member_logins_total{result=\"failed\"}[5m])"
+    }
+  ],
+  "runtime": {
+    "name": "process_* and python_*",
+    "use": "Default Python process metrics from prometheus_client: memory, CPU, open files"
+  }
+}

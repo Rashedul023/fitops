@@ -1,0 +1,82 @@
+{
+  "service": "class-service",
+  "endpoint": "http://<host>:8003/metrics",
+  "description": "Prometheus metrics exposed by class-service on /metrics. Use for scrape configs, alert rules, SLOs and Grafana dashboards.",
+  "metrics": [
+    {
+      "name": "http_requests_total",
+      "type": "counter",
+      "labels": [
+        "service",
+        "method",
+        "path",
+        "status"
+      ],
+      "use": "Traffic and error rate. path is the route template, e.g. /api/classes/sessions/:id/book",
+      "example_query": "sum by (service) (rate(http_requests_total{status=~\"5..\"}[5m])) / sum by (service) (rate(http_requests_total[5m]))"
+    },
+    {
+      "name": "http_request_duration_seconds",
+      "type": "histogram",
+      "labels": [
+        "service",
+        "method",
+        "path"
+      ],
+      "use": "Latency, p95 for the service level",
+      "example_query": "histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket[5m])))"
+    },
+    {
+      "name": "fitops_bookings_total",
+      "type": "counter",
+      "labels": [
+        "result"
+      ],
+      "values": {
+        "result": [
+          "booked",
+          "full",
+          "duplicate",
+          "no_plan",
+          "dependency_down"
+        ]
+      },
+      "use": "Booking outcomes; dependency_down means membership-service could not be reached",
+      "example_query": "sum by (result) (rate(fitops_bookings_total[5m]))"
+    },
+    {
+      "name": "fitops_checkins_total",
+      "type": "counter",
+      "labels": [],
+      "use": "Members checked in to a class",
+      "example_query": "increase(fitops_checkins_total[1d])"
+    },
+    {
+      "name": "fitops_schedule_cache_total",
+      "type": "counter",
+      "labels": [
+        "result"
+      ],
+      "values": {
+        "result": [
+          "hit",
+          "miss",
+          "error"
+        ]
+      },
+      "use": "Redis cache hit ratio; error means Redis was down and the database answered",
+      "example_query": "sum(rate(fitops_schedule_cache_total{result=\"hit\"}[5m])) / sum(rate(fitops_schedule_cache_total[5m]))"
+    },
+    {
+      "name": "fitops_events_publish_failed_total",
+      "type": "counter",
+      "labels": [],
+      "use": "Events that could not reach the Redis stream (those notifications are lost); alert if it increases",
+      "example_query": "increase(fitops_events_publish_failed_total[10m]) > 0"
+    }
+  ],
+  "runtime": {
+    "name": "process_* and nodejs_*",
+    "use": "Default Node.js metrics from prom-client: memory, CPU, event loop lag"
+  }
+}

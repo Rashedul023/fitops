@@ -1,0 +1,65 @@
+{
+  "service": "notification-service",
+  "endpoint": "http://<host>:8004/metrics",
+  "description": "Prometheus metrics exposed by notification-service on /metrics. Use for scrape configs, alert rules, SLOs and Grafana dashboards.",
+  "metrics": [
+    {
+      "name": "http_requests_total",
+      "type": "counter",
+      "labels": [
+        "service",
+        "method",
+        "path",
+        "status"
+      ],
+      "use": "Traffic and error rate. path is the route template, e.g. /api/classes/sessions/:id/book",
+      "example_query": "sum by (service) (rate(http_requests_total{status=~\"5..\"}[5m])) / sum by (service) (rate(http_requests_total[5m]))"
+    },
+    {
+      "name": "http_request_duration_seconds",
+      "type": "histogram",
+      "labels": [
+        "service",
+        "method",
+        "path"
+      ],
+      "use": "Latency, p95 for the service level",
+      "example_query": "histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket[5m])))"
+    },
+    {
+      "name": "fitops_notifications_sent_total",
+      "type": "counter",
+      "labels": [
+        "type"
+      ],
+      "values": {
+        "type": [
+          "payment.succeeded",
+          "booking.created",
+          "booking.cancelled",
+          "booking.attended"
+        ]
+      },
+      "use": "Background job throughput",
+      "example_query": "sum by (type) (rate(fitops_notifications_sent_total[5m]))"
+    },
+    {
+      "name": "fitops_notifications_failed_total",
+      "type": "counter",
+      "labels": [],
+      "use": "Events the worker could not process",
+      "example_query": "increase(fitops_notifications_failed_total[10m]) > 0"
+    },
+    {
+      "name": "fitops_notification_consumer_up",
+      "type": "gauge",
+      "labels": [],
+      "use": "1 while the background consumer is healthy, 0 while it cannot reach Redis",
+      "example_query": "fitops_notification_consumer_up == 0"
+    }
+  ],
+  "runtime": {
+    "name": "process_* and python_*",
+    "use": "Default Python process metrics from prometheus_client: memory, CPU, open files"
+  }
+}

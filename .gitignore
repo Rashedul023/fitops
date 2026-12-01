@@ -1,0 +1,28 @@
+# secrets and local config
+.env
+*.pem
+*.key
+kubeconfig*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+
+# Terraform (later)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
