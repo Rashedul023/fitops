@@ -164,3 +164,72 @@ Expected: every test passes. The tests need no database or Redis.
 | `address already in use` | An old copy of the service is still running | Close that window, or restart Git Bash |
 | Port 5432 or 6379 already in use | Another PostgreSQL or Redis on the machine | Stop it, or change the port in `local/deps.compose.yml` |
 | The UI shows "This part of FitOps is not responding" | One service is not running | Run the `readyz` check and start the missing service |
+
+## 1. Run all of FitOps with Docker Compose
+
+Everything runs in containers on Docker Desktop: PostgreSQL, Redis, the four services and the web UI, built from the same Dockerfiles that DEV and PROD use. Only the web UI is published, on port 8080; the services and databases are reachable only inside the compose network.
+
+| Container | Image | Health check |
+| --- | --- | --- |
+| postgres | `postgres:17-alpine` | `pg_isready` over TCP |
+| redis | `redis:8-alpine` | `redis-cli ping` |
+| member-service, membership-service, notification-service | built from `services/<name>` | `/readyz` |
+| class-service | built from `services/class-service` | `/readyz` |
+| frontend | built from `frontend` | `/healthz` |
+
+Start order is enforced by health checks: databases first, then membership-service, then class-service, then the frontend.
+
+### 1.1 One-time setup
+
+```bash
+cp .env.example .env
+# put a real secret in .env:
+sed -i "s/^JWT_SECRET=.*/JWT_SECRET=$(openssl rand -hex 32)/" .env
+sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 16)/" .env
+```
+
+`.env` is git-ignored. Without `JWT_SECRET` or `POSTGRES_PASSWORD`, `docker compose` stops with an error naming the missing value.
+
+### 1.2 Start
+
+```bash
+docker compose up -d --build
+docker compose ps
+```
+
+The first build takes a few minutes. Wait until every container shows `healthy`, then open http://localhost:8080.
+
+### 1.3 Check it works
+
+```bash
+curl -s http://localhost:8080/healthz
+for s in member-service membership-service class-service notification-service; do
+  docker compose ps --format '{{.Service}} {{.Health}}' $s
+done
+docker compose exec member-service python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8001/version').read().decode())"
+```
+
+In the browser: sign up, choose a plan and pay, book a class, and see the booking notification. The containers run as non-root:
+
+```bash
+docker compose exec member-service id      # uid=10001(app)
+docker compose exec frontend id            # uid=101(nginx)
+```
+
+### 1.4 Logs, stop and reset
+
+```bash
+docker compose logs -f class-service     # JSON logs of one service
+docker compose down                      # stop; data is kept in volumes
+docker compose down -v                   # stop and delete the data (fresh databases next start)
+```
+
+### 1.5 If something goes wrong
+
+| Symptom | Fix |
+| --- | --- |
+| `required variable JWT_SECRET is missing` | Create `.env` (section 1.1) |
+| Port 8080 already in use | Stop the other process, or change `"8080:8080"` to `"8081:8080"` in `compose.yaml` |
+| A service stays `unhealthy` | `docker compose logs <service>`; most often the database was created earlier with other passwords: `docker compose down -v` and start again |
+| Database users missing | The init script runs only on an empty volume: `docker compose down -v` |
+| Old code after a change | `docker compose up -d --build <service>` |

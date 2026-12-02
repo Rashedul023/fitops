@@ -1,0 +1,142 @@
+# FitOps on Docker Desktop: the whole application in containers.
+#
+#   cp .env.example .env        # then put your own values in .env (never commit it)
+#   docker compose up -d --build
+#   open http://localhost:8080
+#
+# Only the frontend is published (port 8080). The services, PostgreSQL and Redis
+# are reachable only inside the compose network, the same as in Kubernetes.
+# The database user passwords are the local-only ones from local/init-databases.sql.
+
+name: fitops
+
+x-common-env: &common-env
+  APP_VERSION: ${APP_VERSION:-local}
+  JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (at least 32 characters)}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - ./local/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -h 127.0.0.1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  member-service:
+    build:
+      context: ./services/member-service
+      args: { APP_VERSION: "${APP_VERSION:-local}" }
+    image: fitops/member-service:${APP_VERSION:-local}
+    environment:
+      <<: *common-env
+      SERVICE_NAME: member-service
+      DATABASE_URL: postgresql://members_user:members_dev_pw@postgres:5432/members_db
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/readyz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  membership-service:
+    build:
+      context: ./services/membership-service
+      args: { APP_VERSION: "${APP_VERSION:-local}" }
+    image: fitops/membership-service:${APP_VERSION:-local}
+    environment:
+      <<: *common-env
+      SERVICE_NAME: membership-service
+      DATABASE_URL: postgresql://billing_user:billing_dev_pw@postgres:5432/billing_db
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/readyz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  class-service:
+    build:
+      context: ./services/class-service
+      args: { APP_VERSION: "${APP_VERSION:-local}" }
+    image: fitops/class-service:${APP_VERSION:-local}
+    environment:
+      <<: *common-env
+      SERVICE_NAME: class-service
+      PORT: "8003"
+      DATABASE_URL: postgresql://classes_user:classes_dev_pw@postgres:5432/classes_db
+      REDIS_URL: redis://redis:6379/0
+      MEMBERSHIP_URL: http://membership-service:8002
+      GYM_TIMEZONE: Asia/Dhaka
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      membership-service: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8003/readyz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  notification-service:
+    build:
+      context: ./services/notification-service
+      args: { APP_VERSION: "${APP_VERSION:-local}" }
+    image: fitops/notification-service:${APP_VERSION:-local}
+    environment:
+      <<: *common-env
+      SERVICE_NAME: notification-service
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8004/readyz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  frontend:
+    build:
+      context: ./frontend
+    image: fitops/frontend:${APP_VERSION:-local}
+    ports:
+      - "8080:8080"
+    depends_on:
+      member-service: { condition: service_healthy }
+      membership-service: { condition: service_healthy }
+      class-service: { condition: service_healthy }
+      notification-service: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
+  redisdata:
