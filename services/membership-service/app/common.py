@@ -18,7 +18,16 @@ from prometheus_client import (
 from starlette.responses import Response
 
 SERVICE_NAME = os.getenv("SERVICE_NAME", "unknown-service")
-JWT_SECRET = os.getenv("JWT_SECRET", "dev-only-secret-change-me-in-every-env-32b")
+def require_secret() -> str:
+    """JWT_SECRET must come from the environment: no default value in code.
+    Called at import, so the service refuses to start without it."""
+    secret = os.getenv("JWT_SECRET", "")
+    if len(secret) < 32:
+        raise RuntimeError("JWT_SECRET is missing or shorter than 32 characters; set it in the environment")
+    return secret
+
+JWT_SECRET = require_secret()
+
 JWT_ALGORITHM = "HS256"
 
 

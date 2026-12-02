@@ -1,8 +1,12 @@
 // Unit tests that need no database or Redis: node --test
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { app } from '../src/app.js';
-import { pool } from '../src/db.js';
+
+// tests need a secret before the app is loaded (test value only, never used outside tests)
+process.env.JWT_SECRET ??= 'test-only-secret-at-least-32-characters-long';
+const { app } = await import('../src/app.js');
+const { pool } = await import('../src/db.js');
+const { requireSecret } = await import('../src/auth.js');
 
 let server;
 let base;
@@ -46,4 +50,10 @@ test('booking rejects a forged token', async () => {
 test('unknown routes return 404 json', async () => {
   const res = await fetch(`${base}/nope`);
   assert.equal(res.status, 404);
+});
+
+test('a missing or short JWT_SECRET is refused', () => {
+  assert.throws(() => requireSecret({}), /JWT_SECRET/);
+  assert.throws(() => requireSecret({ JWT_SECRET: 'too-short' }), /JWT_SECRET/);
+  assert.equal(requireSecret({ JWT_SECRET: 'x'.repeat(32) }), 'x'.repeat(32));
 });
