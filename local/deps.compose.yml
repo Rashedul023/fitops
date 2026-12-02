@@ -1,0 +1,18 @@
+# Optional: run only PostgreSQL and Redis for local development.
+#   docker compose -f local/deps.compose.yml up -d
+# The services themselves run directly with uvicorn / node (see README).
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres_dev_pw
+    ports: ["5432:5432"]
+    volumes:
+      - ./init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
+      - pgdata:/var/lib/postgresql/data
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["6379:6379"]
+volumes:
+  pgdata:
