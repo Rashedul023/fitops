@@ -1,0 +1,13 @@
+# Keep the image small and free of secrets: only requirements.txt and app/ are needed
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+tests
+requirements-dev.txt
+.env
+.env.*
+metrics.json
+*.md
+Dockerfile
+.dockerignore
