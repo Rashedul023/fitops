@@ -1,6 +1,16 @@
 import jwt from 'jsonwebtoken';
 
-const SECRET = process.env.JWT_SECRET || 'dev-only-secret-change-me-in-every-env-32b';
+// JWT_SECRET must come from the environment: no default value in code.
+// Checked when the module loads, so the service refuses to start without it.
+export function requireSecret(env = process.env) {
+  const secret = env.JWT_SECRET || '';
+  if (secret.length < 32) {
+    throw new Error('JWT_SECRET is missing or shorter than 32 characters; set it in the environment');
+  }
+  return secret;
+}
+
+const SECRET = requireSecret();
 
 // Reads "Authorization: Bearer <token>" (issued by member-service) and sets req.memberId.
 export function requireMember(req, res, next) {
