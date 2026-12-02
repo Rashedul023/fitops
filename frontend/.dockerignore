@@ -1,0 +1,8 @@
+# Only package*.json, index.html, vite.config.js, src/ and nginx/ are needed
+node_modules
+dist
+.env
+.env.*
+*.md
+Dockerfile
+.dockerignore

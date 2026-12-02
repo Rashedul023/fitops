@@ -1,0 +1,9 @@
+# Keep the image small and free of secrets: only package*.json and src/ are needed
+node_modules
+test
+.env
+.env.*
+metrics.json
+*.md
+Dockerfile
+.dockerignore
