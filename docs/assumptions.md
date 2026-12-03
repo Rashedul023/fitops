@@ -4,8 +4,8 @@ Day 1 · 1 Dec 2026 · Md. Rashedul Islam
 
 | # | Assumption | Why | Affects |
 | --- | --- | --- | --- |
-| A-01 | The project runs 20 working days, Day 1 = 1 Dec 2026, with checkpoints on Days 5, 10, 15 and 20 | Handbook section 2: one checkpoint at the end of each week | WBS dates |
-| A-02 | Feature freeze is Day 18, final freeze Day 19, handover Day 20 | Handbook section 7.1: two days and one day before handover | W4 plan |
+| A-01 | The project runs 20 working days, Day 1 = Tue 1 Dec 2026, with checkpoints on Fri 4, Fri 11, Fri 18 and Thu 24 Dec, and no work on 16 and 25 Dec | Deliverables and Timeline, section 1 | WBS dates |
+| A-02 | Feature freeze is Mon 28 Dec, final freeze Tue 29 Dec, final presentation and handover Wed 30 Dec | Deliverables and Timeline, section 1 | W5 plan |
 | A-03 | FitOps is my own code, written with AI help, so no open-source licence applies | Handbook section 3: own code is allowed | README, Redmine AI hours |
 | A-04 | One PostgreSQL server with a separate database and user per service counts as "each part keeps its own data" | Saves memory on the 4 GB instance; services still cannot read each other's data | Architecture, DR |
 | A-05 | The SLO is measured during working hours only, because PROD is stopped every evening | AWS Guideline section 5 requires the daily stop | SLO, alerts |
@@ -28,3 +28,4 @@ Day 1 · 1 Dec 2026 · Md. Rashedul Islam
 | Kubernetes namespace | `fitops-dev`, `fitops-prod`, `monitoring` | – |
 | Kubernetes labels | `app`, `env`, `owner` | `env=prod` |
 
+The only commit made straight to `main` is the first one, because the repository is empty; every later change goes through a branch and a pull request.
