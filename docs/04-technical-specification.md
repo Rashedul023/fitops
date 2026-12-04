@@ -4,7 +4,7 @@
 | --- | --- |
 | Version | 1.0 · design, for Checkpoint 1 (Fri 4 Dec 2026). The final version, as built, is due at Checkpoint 4 (Thu 24 Dec). |
 | Author | Md. Rashedul Islam |
-| Related | [Architecture](architecture.md) · [BRD](brd.md) · [Project Plan](project-plan.md) · [WBS](wbs.xlsx) · [Runbook](runbook.md) · [Assumptions](assumptions.md) |
+| Related | [Architecture](architecture.md) · [BRD](01-brd.md) · [Project Plan](03-project-plan.md) · [WBS](wbs.xlsx) · [Runbook](06-runbook.md) · [Assumptions](assumptions.md) |
 
 FitOps runs on k3s in two environments built only from code: DEV in a Vagrant VM on my laptop, PROD on one EC2 instance. Jenkins builds, tests and scans each changed service once; Flux pulls the approved version from Git into each cluster (GitOps), so nothing outside ever needs access to the Kubernetes API. One `terraform apply` rebuilds PROD from nothing, including restoring its data, with no manual step.
 
@@ -25,7 +25,7 @@ FitOps runs on k3s in two environments built only from code: DEV in a Vagrant VM
 
 ![FitOps architecture](architecture.png)
 
-The editable source is [architecture.drawio](architecture.drawio); [architecture-diagram.md](architecture-diagram.md) shows every connection. The reasons behind each part are in the decision records, [DR-1 to DR-15](decisions/README.md).
+The editable source is [architecture.drawio](architecture.drawio); [architecture-diagram.md](architecture-diagram.md) shows every connection. The reasons behind each part are in the decision records, [DR-1 to DR-15](adr/README.md).
 
 ## 3. Application
 
@@ -415,7 +415,7 @@ The start schedule runs on weekdays only. A cron schedule cannot skip single dat
 
 ## 16. Decision records
 
-Each decision has a short record in `docs/decisions/`: problem, options with pros and cons, decision, why, consequences. Records are added as the project goes; the index is [decisions/README.md](decisions/README.md).
+Each decision has a short record in `docs/adr/`: problem, options with pros and cons, decision, why, consequences. Records are added as the project goes; the index is [adr/README.md](adr/README.md).
 
 | DR | Decision |
 | --- | --- |

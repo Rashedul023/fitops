@@ -7,7 +7,7 @@
 | Period | Tue 1 Dec – Wed 30 Dec 2026 · 20 working days |
 | Status | Draft for approval |
 
-This plan says **when** each piece of the platform is built and how progress is shown. **What** the business needs is in the [BRD](brd.md); **how** it is built is in the [Technical Specification](technical-specification.md). The task-level detail (70 tasks, dates, estimates, Redmine numbers) is in the [WBS workbook](wbs.xlsx), and Redmine is the live record.
+This plan says **when** each piece of the platform is built and how progress is shown. **What** the business needs is in the [BRD](01-brd.md); **how** it is built is in the [Technical Specification](04-technical-specification.md). The task-level detail (70 tasks, dates, estimates, Redmine numbers) is in the [WBS workbook](wbs.xlsx), and Redmine is the live record.
 
 ## 1. Calendar and milestones
 

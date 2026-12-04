@@ -7,7 +7,7 @@
 | Client | FitOps gym and fitness studio, represented by the engineering lead |
 | Status | Draft for approval |
 
-FitOps already works on a developer's laptop. This document states what the business needs from the platform that will put it in front of real members, and how the client will know each need is met. How it is built is in the [Technical Specification](technical-specification.md); when it is built is in the [Project Plan](project-plan.md).
+FitOps already works on a developer's laptop. This document states what the business needs from the platform that will put it in front of real members, and how the client will know each need is met. How it is built is in the [Technical Specification](04-technical-specification.md); when it is built is in the [Project Plan](03-project-plan.md).
 
 ## 1. Background and problem
 
