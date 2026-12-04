@@ -5,7 +5,7 @@
 | Version | 1.0 · for Checkpoint 1 (Fri 4 Dec 2026) |
 | Author | Md. Rashedul Islam |
 | Diagram | [architecture-v1.drawio](architecture-v1.drawio) [architecture.drawio](architecture.drawio) (presentation) · [architecture-diagram.md](architecture-diagram.md) (every connection) |
-| Related | [Technical Specification](technical-specification.md) · [BRD](brd.md) · [Project Plan](project-plan.md) |
+| Related | [Technical Specification](04-technical-specification.md) · [BRD](01-brd.md) · [Project Plan](03-project-plan.md) |
 
 This document explains **how FitOps is put together and why**. The Technical Specification holds the full detail (names, roles, parameters, memory figures); this page is the picture an engineer needs first.
 
@@ -197,7 +197,7 @@ All alerts end as email through SNS. SLOs: 99% of `/api` requests without a 5xx,
 
 ## 12. Key decisions
 
-Each decision has a record in [decisions/](decisions/README.md) with the options considered, their pros and cons, and why one was chosen.
+Each decision has a record in [adr/](adr/README.md) with the options considered, their pros and cons, and why one was chosen.
 
 | # | Decision | Main alternative rejected |
 | --- | --- | --- |
