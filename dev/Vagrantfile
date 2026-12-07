@@ -1,0 +1,37 @@
+# FitOps DEV VM: Ubuntu 24.04 with k3s, Flux, Docker and Jenkins.
+# Run from the dev/ folder:
+#   cd dev
+#   vagrant up                    -> builds and provisions automatically (provision.sh)
+#   vagrant up --no-provision     -> empty VM; then run setup-dev.sh by hand inside it
+#
+# Ports (reach them from Windows on the host-only IP, no tunnel needed):
+#   http://192.168.56.10        FitOps through Traefik ingress (port 80)
+#   http://192.168.56.10:8081   Jenkins
+#   vagrant ssh                 SSH (Vagrant forwards 22 -> 127.0.0.1:2222 by itself)
+
+Vagrant.configure("2") do |config|
+  config.vm.box          = "bento/ubuntu-24.04"
+  config.vm.hostname     = "fitops-dev"
+  config.vm.boot_timeout = 600
+
+  # Host-only network: Windows reaches the VM directly on this IP.
+  config.vm.network "private_network", ip: "192.168.56.10"
+
+  # Fallback only if the host-only network does not work on your PC:
+  # uncomment, run "vagrant reload", then use http://localhost:8088 and http://localhost:8081
+  # config.vm.network "forwarded_port", guest: 80,   host: 8088, host_ip: "127.0.0.1"
+  # config.vm.network "forwarded_port", guest: 8081, host: 8081, host_ip: "127.0.0.1"
+
+  # The whole repository (one level up from dev/) is visible inside the VM at /vagrant.
+  config.vm.synced_folder "..", "/vagrant"
+
+  config.vm.provider "virtualbox" do |vb|
+    vb.name   = "fitops-dev"
+    vb.cpus   = 4
+    vb.memory = 8192
+    vb.customize ["modifyvm", :id, "--natdnshostresolver1", "on"]
+    vb.customize ["modifyvm", :id, "--ioapic", "on"]
+  end
+
+  config.vm.provision "shell", name: "fitops-setup", path: "provision.sh"
+end

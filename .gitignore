@@ -33,3 +33,18 @@ export/
 *.tfstate
 *.tfstate.*
 *.tfvars
+
+# DEV VM
+.vagrant/
+dev/secrets.env
+dev/.secrets/
+*.log
+
+# data exports (Databricks test)
+export/
+
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
