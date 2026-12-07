@@ -1,5 +1,7 @@
 # FitOps Runbook
 
+**Version:** 1.2 · **Date:** 2026-12-07 · Added section 2 (DEV VM built from code)
+
 How to run and operate FitOps from this repository, step by step. Each procedure lists what you need, the exact commands, and how to check it worked. New sections are added as each part of the platform is built.
 
 ## Prerequisites
@@ -12,6 +14,14 @@ How to run and operate FitOps from this repository, step by step. Each procedure
 | Docker Desktop, running | any recent | `docker version` |
 | Python | 3.12 or newer | `python --version` |
 | Node.js | 22 or newer | `node --version` |
+
+### For the DEV VM (section 2)
+
+| Tool | Version | Check |
+| --- | --- | --- |
+| VirtualBox | 7.x | `VBoxManage --version` |
+| Vagrant | 2.4.x | `vagrant --version` |
+| Free memory on the laptop | 8 GB for the VM | Quit Docker Desktop while the VM runs |
 
 All commands are for **Git Bash on Windows**, run from the repository root unless a step says otherwise. In the examples the repository is at `/c/Users/BJIT/Desktop/fitops`; use your own path.
 
@@ -229,7 +239,164 @@ docker compose down -v                   # stop and delete the data (fresh datab
 | Symptom | Fix |
 | --- | --- |
 | `required variable JWT_SECRET is missing` | Create `.env` (section 1.1) |
-| Port 8080 already in use | Stop the other process, or change `"8080:8080"` to `"8081:8080"` in `compose.yaml` |
+| Port 8080 already in use | Stop the other process, or change `"8080:8080"` to `"8082:8080"` in `compose.yaml` (8081 is Jenkins) |
 | A service stays `unhealthy` | `docker compose logs <service>`; most often the database was created earlier with other passwords: `docker compose down -v` and start again |
 | Database users missing | The init script runs only on an empty volume: `docker compose down -v` |
 | Old code after a change | `docker compose up -d --build <service>` |
+
+## 2. DEV VM built from code
+
+DEV is one VirtualBox VM (Ubuntu 24.04, 4 vCPU, 8 GB, IP `192.168.56.10`) with k3s, Flux, Docker and Jenkins. It is built only from the files below; nothing is installed by hand.
+
+| File | What it does |
+| --- | --- |
+| `dev/Vagrantfile` | Describes the VM; shares the repository into the VM at `/vagrant`; runs `provision.sh` on the first `vagrant up` |
+| `dev/provision.sh` | Runs `setup-dev.sh --all` (so the automatic and manual builds are the same) |
+| `dev/setup-dev.sh` | Installs everything in steps; `--step NAME`, `--check`, `--list`. Log: `/var/log/fitops-setup.log` in the VM |
+| `dev/versions.env` | Pinned versions (k3s, Flux, kustomize, helm), Jenkins port, node IP, repository URL |
+| `scripts/install-k3s-flux.sh` | Installs k3s and Flux and connects Flux to `clusters/<env>` on GitHub; PROD uses the same script |
+| `clusters/dev/` | What Flux applies in DEV (read from `main` on GitHub) |
+
+Setup steps, in order: `packages`, `docker`, `k3s` (k3s + Flux), `tools` (kustomize, helm), `jenkins`, `secrets`, `users`. Every step checks first and skips what is already installed, so the script is safe to run again.
+
+| What | Where |
+| --- | --- |
+| Jenkins | http://192.168.56.10:8081 |
+| FitOps (from Day 6) | http://192.168.56.10 (Traefik ingress, port 80) |
+| Shell in the VM | `vagrant ssh` (from `dev/`) |
+
+No port forwarding or tunnel is needed: the VM is on a VirtualBox host-only network that Windows reaches directly.
+
+All `vagrant` commands run from the `dev/` folder.
+
+### 2.1 One-time setup (local files, never committed)
+
+**DEV secrets.** Writes five random values; nothing is printed.
+
+```bash
+cd /c/Users/BJIT/Desktop/fitops
+{ echo "JWT_SECRET=$(openssl rand -hex 32)"
+  for k in POSTGRES_PASSWORD MEMBERS_DB_PASSWORD BILLING_DB_PASSWORD CLASSES_DB_PASSWORD; do
+    echo "$k=$(openssl rand -hex 16)"
+  done
+} > dev/secrets.env
+cut -d= -f1 dev/secrets.env      # shows only the key names
+```
+
+**Flux deploy key** (lets Flux read the private repository, read-only):
+
+```bash
+mkdir -p dev/.secrets
+ssh-keygen -t ed25519 -N "" -C "fitops-flux-dev" -f dev/.secrets/flux-deploy-key
+cat dev/.secrets/flux-deploy-key.pub
+```
+
+On GitHub: repository **Settings → Deploy keys → Add deploy key**, title `flux-dev`, paste the `ssh-ed25519 …` line, leave **Allow write access** unticked.
+
+Check that the secrets are ignored by Git:
+
+```bash
+git check-ignore -v dev/secrets.env dev/.secrets/flux-deploy-key
+```
+
+Download the Ubuntu box once (about 1 GB):
+
+```bash
+vagrant box add bento/ubuntu-24.04 --provider virtualbox
+```
+
+### 2.2 Build the VM (automatic)
+
+```bash
+cd dev
+vagrant up
+```
+
+The first build takes about 20 minutes and ends with a check table. Every line should show `OK`.
+
+Jenkins, first login: get the password, then open http://192.168.56.10:8081, choose **Install suggested plugins** and create the admin user.
+
+```bash
+vagrant ssh -c "sudo cat /var/lib/jenkins/secrets/initialAdminPassword"
+```
+
+### 2.3 Build the VM by hand (if automatic provisioning fails)
+
+```bash
+cd dev
+vagrant up --no-provision
+vagrant ssh
+sudo bash /vagrant/dev/setup-dev.sh            # all steps, then the check table
+```
+
+### 2.4 Check it works
+
+Inside the VM (`vagrant ssh`):
+
+```bash
+sudo bash /vagrant/dev/setup-dev.sh --check
+kubectl get nodes -o wide                        # fitops-dev Ready, 192.168.56.10
+flux get sources git                             # fitops          True
+flux get kustomizations                          # fitops-cluster  True
+kubectl get ns fitops-dev --show-labels          # created by Flux from Git
+```
+
+| Check line | Expected |
+| --- | --- |
+| docker, k3s, flux, kustomize, helm, java | `OK` with the pinned version |
+| node | `OK`, `Ready`, `ip=192.168.56.10` |
+| flux-sync | `OK`, `True` (needs `clusters/dev` on `main`) |
+| jenkins | `OK`, `active`, HTTP 200 |
+| secrets | `OK`, `fitops-dev/fitops-secrets present` |
+
+The ports line shows `:6443` and `:8081`. Port 80 is opened by k3s through firewall rules, so it does not appear in this list.
+
+### 2.5 Daily use
+
+| Task | Command (from `dev/`) | Time |
+| --- | --- | --- |
+| Stop the VM at the end of the day | `vagrant halt` | seconds |
+| Start it again | `vagrant up` (no reinstall; k3s, Flux and Jenkins start by themselves) | about 1 minute |
+| Shell in the VM | `vagrant ssh` | |
+| Re-run the setup on a running VM | `vagrant provision` (installed steps are skipped) | a few minutes |
+| Repair one part | in the VM: `sudo bash /vagrant/dev/setup-dev.sh --step <name>` | |
+| See the steps | in the VM: `sudo bash /vagrant/dev/setup-dev.sh --list` | |
+| Force Flux to sync now | in the VM: `flux reconcile kustomization fitops-cluster --with-source -n flux-system` | seconds |
+
+### 2.6 Rebuild DEV from scratch
+
+```bash
+cd dev
+vagrant destroy -f
+time vagrant up
+```
+
+Measured on 7 Dec 2026: about <mm:ss>, no manual step. After a rebuild, Jenkins asks for the first-login setup again (section 2.2).
+
+### 2.7 Change a version
+
+Edit the value in `dev/versions.env`, then in the VM run only that step, for example:
+
+```bash
+sudo bash /vagrant/dev/setup-dev.sh --step tools
+```
+
+### 2.8 If something goes wrong
+
+Read the log first: `sudo tail -50 /var/log/fitops-setup.log` (inside the VM).
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `flux install` fails: `source-controller: deployment not ready` | Flux images still downloading on the first run | Wait until `kubectl -n flux-system get pods` shows all `Running`, then `vagrant provision` |
+| `secrets MISS` in the check | `dev/secrets.env` does not exist | Create it (section 2.1), then `sudo bash /vagrant/dev/setup-dev.sh --step secrets` |
+| `flux-sync False … path not found` | `clusters/dev` is not on `main` yet | Merge the PR, then `flux reconcile kustomization fitops-cluster --with-source -n flux-system` |
+| `flux-sync False … authentication required` | Deploy key missing on GitHub | Add it (section 2.1), then `--step k3s` |
+| `connection to the server 127.0.0.1:6443 was refused` | k3s is starting (just after boot) | Wait 30 seconds; check `sudo systemctl status k3s` |
+| `node NotReady` for a few seconds | Slow disk while the VM is busy | Wait and check again; keep the VM on the SSD if possible |
+| `Could not get lock /var/lib/dpkg/lock` | Ubuntu updates itself on the first boot | The script waits up to 10 minutes; else `--step packages` |
+| `$'\r': command not found` | A script saved with Windows line endings | Restore it from Git (`.gitattributes` keeps LF) |
+| `NODE_IP … not on any network interface` | Host-only network not up | `vagrant reload`, then `--step k3s` |
+| Host-only network error from VirtualBox | Network adapter problem on Windows | Uncomment the two `forwarded_port` lines in `dev/Vagrantfile`, `vagrant reload`, use `localhost:8081` |
+| Jenkins page does not open | Jenkins still starting | Wait 1–2 minutes; `sudo journalctl -u jenkins -n 50` |
+| `time` in Command Prompt asks for a new time | `time` is a Windows command there | Use Git Bash for all commands |
+| Laptop very slow | Docker Desktop and the VM both running | Quit Docker Desktop |
