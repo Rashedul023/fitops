@@ -1,0 +1,217 @@
+#!/usr/bin/env bash
+# Installs everything the FitOps DEV VM needs. Every step checks before acting, so it is safe to run again.
+#
+#   sudo bash /vagrant/dev/setup-dev.sh             all steps, then --check
+#   sudo bash /vagrant/dev/setup-dev.sh --step k3s  one step (to repair it)
+#   sudo bash /vagrant/dev/setup-dev.sh --check     show what is installed and running
+#   sudo bash /vagrant/dev/setup-dev.sh --list      list the steps
+#
+# Vagrant runs it automatically through dev/provision.sh. Log: /var/log/fitops-setup.log
+set -euo pipefail
+
+REPO_DIR="${REPO_DIR:-/vagrant}"
+LOG=/var/log/fitops-setup.log
+STEPS=(packages docker k3s tools jenkins secrets users)
+
+[ "$(id -u)" -eq 0 ] || { echo "Run with sudo: sudo bash $REPO_DIR/dev/setup-dev.sh $*" >&2; exit 1; }
+[ -f "$REPO_DIR/dev/versions.env" ] || { echo "$REPO_DIR/dev/versions.env not found. Is the repo synced to $REPO_DIR?" >&2; exit 1; }
+
+# Load pinned versions (strip CRLF in case the file was saved on Windows).
+set -a
+# shellcheck disable=SC1090
+source <(tr -d '\r' < "$REPO_DIR/dev/versions.env")
+set +a
+
+export DEBIAN_FRONTEND=noninteractive
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+export PATH="/usr/local/bin:$PATH"
+
+# Log everything to the console and the log file.
+exec > >(tee -a "$LOG") 2>&1
+
+log()  { echo "[setup-dev] $*"; }
+warn() { echo "[setup-dev] WARNING: $*"; }
+apt_get() { apt-get -o DPkg::Lock::Timeout=600 -y "$@"; }   # waits for unattended-upgrades on first boot
+
+# ---------------------------------------------------------------- steps
+
+step_packages() {
+  apt_get update
+  apt_get install ca-certificates curl gnupg jq git unzip make htop net-tools tree
+  timedatectl set-timezone Asia/Dhaka || true
+}
+
+step_docker() {
+  if command -v docker >/dev/null 2>&1; then
+    log "Docker already installed: $(docker --version)"
+  else
+    install -m 0755 -d /etc/apt/keyrings
+    curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+    chmod a+r /etc/apt/keyrings/docker.asc
+    # shellcheck disable=SC1091
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
+      > /etc/apt/sources.list.d/docker.list
+    apt_get update
+    apt_get install docker-ce docker-ce-cli containerd.io docker-buildx-plugin
+  fi
+  systemctl enable --now docker
+  usermod -aG docker vagrant 2>/dev/null || true
+}
+
+step_k3s() {
+  # k3s + Flux with the same installer PROD uses. kubectl comes with k3s.
+  ENVIRONMENT=dev \
+  FLUX_KEY_FILE="$REPO_DIR/dev/.secrets/flux-deploy-key" \
+    bash <(tr -d '\r' < "$REPO_DIR/scripts/install-k3s-flux.sh")
+}
+
+step_tools() {
+  if command -v kustomize >/dev/null 2>&1 && kustomize version | grep -qF "v$KUSTOMIZE_VERSION"; then
+    log "kustomize v$KUSTOMIZE_VERSION already installed"
+  else
+    log "installing kustomize v$KUSTOMIZE_VERSION"
+    curl -sfL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv${KUSTOMIZE_VERSION}/kustomize_v${KUSTOMIZE_VERSION}_linux_amd64.tar.gz" \
+      | tar -xz -C /usr/local/bin kustomize
+  fi
+
+  if command -v helm >/dev/null 2>&1 && helm version --short | grep -qF "$HELM_VERSION"; then
+    log "helm $HELM_VERSION already installed"
+  else
+    log "installing helm $HELM_VERSION"
+    local tmp; tmp=$(mktemp -d)
+    curl -sfL "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" | tar -xz -C "$tmp"
+    install -m 0755 "$tmp/linux-amd64/helm" /usr/local/bin/helm
+    rm -rf "$tmp"
+  fi
+}
+
+step_jenkins() {
+  # Port and heap set BEFORE install, so Jenkins starts on JENKINS_PORT the first time.
+  mkdir -p /etc/systemd/system/jenkins.service.d
+  cat > /etc/systemd/system/jenkins.service.d/override.conf <<CONF
+[Service]
+Environment="JENKINS_PORT=${JENKINS_PORT}"
+Environment="JAVA_OPTS=-Djava.awt.headless=true -Xmx${JENKINS_HEAP}"
+CONF
+
+  if dpkg -s jenkins >/dev/null 2>&1; then
+    log "Jenkins already installed"
+  else
+    apt_get install fontconfig openjdk-21-jre
+    install -m 0755 -d /etc/apt/keyrings
+    curl -fsSL "$JENKINS_KEY_URL" -o /etc/apt/keyrings/jenkins-keyring.asc
+    echo "deb [signed-by=/etc/apt/keyrings/jenkins-keyring.asc] https://pkg.jenkins.io/debian-stable binary/" \
+      > /etc/apt/sources.list.d/jenkins.list
+    apt_get update
+    apt_get install jenkins
+  fi
+
+  getent group docker >/dev/null && usermod -aG docker jenkins
+  systemctl daemon-reload
+  systemctl enable jenkins
+  systemctl restart jenkins
+
+  log "waiting for Jenkins on port $JENKINS_PORT (up to 3 minutes)"
+  local code=000
+  for _ in $(seq 1 36); do
+    code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${JENKINS_PORT}/login" || true)
+    [[ "$code" =~ ^(200|403)$ ]] && break
+    sleep 5
+  done
+  if [[ "$code" =~ ^(200|403)$ ]]; then
+    log "Jenkins is up: http://${NODE_IP}:${JENKINS_PORT}"
+    if [ -f /var/lib/jenkins/secrets/initialAdminPassword ]; then
+      log "First login password: sudo cat /var/lib/jenkins/secrets/initialAdminPassword"
+    fi
+  else
+    warn "Jenkins did not answer yet (HTTP $code). Check: sudo journalctl -u jenkins -n 50"
+  fi
+}
+
+step_secrets() {
+  local file="$REPO_DIR/dev/secrets.env"
+  if [ ! -f "$file" ]; then
+    warn "$file not found. Copy dev/secrets.env.example to dev/secrets.env, fill it in, then run: --step secrets"
+    return 0
+  fi
+  kubectl create namespace fitops-dev --dry-run=client -o yaml | kubectl apply -f -
+  kubectl -n fitops-dev create secret generic fitops-secrets \
+    --from-env-file=<(tr -d '\r' < "$file" | grep -Ev '^\s*(#|$)') \
+    --dry-run=client -o yaml | kubectl apply -f -
+  log "Secret fitops-dev/fitops-secrets has keys: $(kubectl -n fitops-dev get secret fitops-secrets -o json | jq -r '.data | keys | join(", ")')"
+}
+
+step_users() {
+  # kubectl access without sudo for vagrant, and for jenkins (it verifies DEV deploys later).
+  local u home
+  for u in vagrant jenkins; do
+    id "$u" >/dev/null 2>&1 || continue
+    home=$(getent passwd "$u" | cut -d: -f6)
+    mkdir -p "$home/.kube"
+    cp /etc/rancher/k3s/k3s.yaml "$home/.kube/config"
+    chown -R "$u:" "$home/.kube"
+    chmod 600 "$home/.kube/config"
+    log "kubeconfig copied for $u"
+  done
+  if ! grep -q 'FitOps shell helpers' /home/vagrant/.bashrc; then
+    cat >> /home/vagrant/.bashrc <<'RC'
+# FitOps shell helpers
+source <(kubectl completion bash)
+source <(flux completion bash)
+alias k=kubectl
+complete -o default -F __start_kubectl k
+RC
+  fi
+}
+
+# ---------------------------------------------------------------- check
+
+check() {
+  set +e
+  local ok="OK  " no="MISS"
+  row() { printf '  %-5s %-12s %s\n' "$1" "$2" "$3"; }
+  echo
+  echo "FitOps DEV VM check  ($(date '+%Y-%m-%d %H:%M'))"
+  echo "  ----------------------------------------------------------------"
+  command -v docker >/dev/null && row "$ok" docker "$(docker --version | cut -d, -f1)" || row "$no" docker "not installed"
+  command -v k3s >/dev/null && row "$ok" k3s "$(k3s --version | head -1 | awk '{print $3}')" || row "$no" k3s "not installed"
+  if kubectl get nodes >/dev/null 2>&1; then
+    row "$ok" node "$(kubectl get nodes --no-headers | awk '{print $1" "$2}') ip=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[0].address}')"
+  else row "$no" node "kubectl cannot reach the cluster"; fi
+  command -v flux >/dev/null && row "$ok" flux "$(flux version --client 2>/dev/null | awk '{print $2}')" || row "$no" flux "not installed"
+  if kubectl -n flux-system get kustomization fitops-cluster >/dev/null 2>&1; then
+    row "$ok" flux-sync "$(kubectl -n flux-system get kustomization fitops-cluster -o jsonpath='{.status.conditions[?(@.type=="Ready")].status} {.status.conditions[?(@.type=="Ready")].message}' | cut -c1-70)"
+  else row "$no" flux-sync "not connected to Git (deploy key missing?)"; fi
+  command -v kustomize >/dev/null && row "$ok" kustomize "$(kustomize version)" || row "$no" kustomize "not installed"
+  command -v helm >/dev/null && row "$ok" helm "$(helm version --short)" || row "$no" helm "not installed"
+  command -v java >/dev/null && row "$ok" java "$(java -version 2>&1 | head -1)" || row "$no" java "not installed"
+  if systemctl is-active --quiet jenkins; then
+    row "$ok" jenkins "active, http://${NODE_IP}:${JENKINS_PORT} (HTTP $(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${JENKINS_PORT}/login"))"
+  else row "$no" jenkins "not running"; fi
+  kubectl -n fitops-dev get secret fitops-secrets >/dev/null 2>&1 && row "$ok" secrets "fitops-dev/fitops-secrets present" || row "$no" secrets "fitops-dev/fitops-secrets missing"
+  row "    " ports "$(ss -tlnH | awk '{print $4}' | grep -Eo ':(80|443|6443|'"${JENKINS_PORT}"')$' | sort -u | tr '\n' ' ')"
+  row "    " memory "$(free -h | awk '/Mem:/{print "used "$3" of "$2}')"
+  echo
+  set -e
+}
+
+# ---------------------------------------------------------------- main
+
+run_step() {
+  local s="$1"
+  if [[ ! " ${STEPS[*]} " =~ \ ${s}\  ]]; then
+    echo "Unknown step '$s'. Steps: ${STEPS[*]}" >&2; exit 1
+  fi
+  local t0=$SECONDS
+  log "===== step: $s ====="
+  "step_$s"
+  log "===== step $s done in $((SECONDS - t0))s ====="
+}
+
+case "${1:---all}" in
+  --all)   for s in "${STEPS[@]}"; do run_step "$s"; done; check ;;
+  --step)  [ -n "${2:-}" ] || { echo "Usage: --step <${STEPS[*]}>" >&2; exit 1; }; run_step "$2" ;;
+  --check) check ;;
+  --list)  printf '%s\n' "${STEPS[@]}" ;;
+  *)       echo "Usage: sudo bash $REPO_DIR/dev/setup-dev.sh [--all | --step NAME | --check | --list]" >&2; exit 1 ;;
+esac
