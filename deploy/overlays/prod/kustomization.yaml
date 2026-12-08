@@ -1,0 +1,39 @@
+# PROD: 2 replicas of every stateless service, images from ECR, a PodDisruptionBudget for each.
+# Image digests and the Parameter Store secrets are added on Day 8; Flux starts syncing PROD then.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: fitops-prod
+resources:
+  - ../../base
+  - pdb.yaml
+# ECR names follow the AWS guideline: trainee-30251-fitops-ecr-<service>.
+# Day 8: scripts/push-images.sh replaces each "newTag" with the image digest.
+images:
+  - name: fitops/member-service
+    newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-member-service
+    newTag: not-built-yet
+  - name: fitops/membership-service
+    newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-membership-service
+    newTag: not-built-yet
+  - name: fitops/class-service
+    newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-class-service
+    newTag: not-built-yet
+  - name: fitops/notification-service
+    newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-notification-service
+    newTag: not-built-yet
+  - name: fitops/frontend
+    newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-frontend
+    newTag: not-built-yet
+replicas:
+  - { name: member-service,       count: 2 }
+  - { name: membership-service,   count: 2 }
+  - { name: class-service,        count: 2 }
+  - { name: notification-service, count: 2 }
+  - { name: frontend,             count: 2 }
+patches:
+  # login for the private ECR registry (the Secret is created on the PROD node, Day 8)
+  - target: { kind: Deployment }
+    patch: |-
+      - op: add
+        path: /spec/template/spec/imagePullSecrets
+        value: [{ name: ecr-pull }]

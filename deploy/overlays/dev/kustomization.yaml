@@ -1,0 +1,27 @@
+# DEV: the same FitOps as PROD, smaller.
+# 1 replica each, smaller database disk, images built inside the VM (dev/load-images.sh, tag "dev").
+# From Week 3 Jenkins pins DEV to image digests from ECR.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: fitops-dev
+resources:
+  - ../../base
+images:
+  - { name: fitops/member-service,       newTag: dev }
+  - { name: fitops/membership-service,   newTag: dev }
+  - { name: fitops/class-service,        newTag: dev }
+  - { name: fitops/notification-service, newTag: dev }
+  - { name: fitops/frontend,             newTag: dev }
+patches:
+  # images exist only inside k3s (imported by dev/load-images.sh), never pulled from a registry
+  - target: { kind: Deployment }
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: Never
+  # a smaller database disk is enough for DEV
+  - target: { kind: StatefulSet, name: postgres }
+    patch: |-
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
+        value: 2Gi
