@@ -15,3 +15,9 @@ variable "region" {
   type        = string
   default     = "ap-south-1"
 }
+
+variable "alert_emails" {
+  description = "Email addresses that receive FitOps alerts (each must confirm once)"
+  type        = list(string)
+  default     = ["islam.rashedul@bjitacademy.com"]
+}
