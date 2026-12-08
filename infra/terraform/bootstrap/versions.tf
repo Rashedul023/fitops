@@ -8,6 +8,6 @@ terraform {
     }
   }
 
-  # Local state for now. On Day 7 this stack also creates the state bucket
-  # and its state is migrated into it (terraform init -migrate-state).
+  # State: created with local state, then migrated into the bucket this stack
+  # creates (see backend.tf; DR-14).
 }
