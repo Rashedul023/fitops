@@ -5,3 +5,7 @@ metadata:
   labels:
     app.kubernetes.io/part-of: fitops
     environment: dev
+    # Pod Security "restricted": Kubernetes refuses any pod that runs as root,
+    # can escalate privileges or keeps Linux capabilities (TSD 8.1)
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted

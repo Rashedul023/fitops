@@ -1,6 +1,6 @@
 # Entry point Flux reads for DEV (path ./clusters/dev).
-# Day 6 adds the FitOps dev overlay here.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - namespace.yaml
+  - ../../deploy/overlays/dev

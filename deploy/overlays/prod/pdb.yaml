@@ -1,0 +1,46 @@
+# At least one pod of each stateless service stays up during planned disruptions (node drain, upgrades).
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: member-service
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: member-service }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: membership-service
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: membership-service }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: class-service
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: class-service }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: notification-service
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: notification-service }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: frontend
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: frontend }
