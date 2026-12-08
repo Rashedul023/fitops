@@ -1,6 +1,6 @@
 # FitOps Runbook
 
-**Version:** 1.2 · **Date:** 2026-12-07 · Added section 2 (DEV VM built from code)
+**Version:** 1.3 · **Date:** 2026-12-08 · Added section 3 (FitOps on Kubernetes in DEV)
 
 How to run and operate FitOps from this repository, step by step. Each procedure lists what you need, the exact commands, and how to check it worked. New sections are added as each part of the platform is built.
 
@@ -262,7 +262,7 @@ Setup steps, in order: `packages`, `docker`, `k3s` (k3s + Flux), `tools` (kustom
 | What | Where |
 | --- | --- |
 | Jenkins | http://192.168.56.10:8081 |
-| FitOps (from Day 6) | http://192.168.56.10 (Traefik ingress, port 80) |
+| FitOps | http://192.168.56.10 (Traefik ingress, port 80; section 3) |
 | Shell in the VM | `vagrant ssh` (from `dev/`) |
 
 No port forwarding or tunnel is needed: the VM is on a VirtualBox host-only network that Windows reaches directly.
@@ -400,3 +400,136 @@ Read the log first: `sudo tail -50 /var/log/fitops-setup.log` (inside the VM).
 | Jenkins page does not open | Jenkins still starting | Wait 1–2 minutes; `sudo journalctl -u jenkins -n 50` |
 | `time` in Command Prompt asks for a new time | `time` is a Windows command there | Use Git Bash for all commands |
 | Laptop very slow | Docker Desktop and the VM both running | Quit Docker Desktop |
+
+## 3. FitOps on Kubernetes in DEV
+
+FitOps runs in the namespace `fitops-dev` of the DEV VM, described as Kubernetes code and deployed by Flux from `main` on GitHub.
+
+| Path | What it is |
+| --- | --- |
+| `deploy/base/` | FitOps described once: one folder per workload (`member-service`, `membership-service`, `class-service`, `notification-service`, `frontend`, `postgres`, `redis`), plus `configmap.yaml` and `ingress.yaml` |
+| `deploy/overlays/dev/` | DEV differences: namespace `fitops-dev`, images `fitops/<service>:dev` (never pulled), 1 replica, database disk 2 Gi |
+| `deploy/overlays/prod/` | PROD differences (used from Day 8): namespace `fitops-prod`, ECR images, 2 replicas, PodDisruptionBudgets |
+| `clusters/dev/` | What Flux applies in DEV: the namespace (Pod Security `restricted`) and the dev overlay |
+| `dev/load-images.sh` | Builds the five images inside the VM and imports them into k3s (until Jenkins, DR-16) |
+
+What runs in `fitops-dev`:
+
+| Workload | Kind | Port | Memory request / limit | Storage |
+| --- | --- | --- | --- | --- |
+| member-service, membership-service, notification-service | Deployment | 8001, 8002, 8004 | 96 / 192 Mi | – |
+| class-service | Deployment | 8003 | 96 / 192 Mi | – |
+| frontend | Deployment | 8080 | 16 / 64 Mi | – |
+| postgres | StatefulSet | 5432 | 128 / 384 Mi | PVC `data-postgres-0` (2 Gi in DEV) |
+| redis | StatefulSet | 6379 | 32 / 96 Mi | PVC `data-redis-0` (1 Gi), append-only file |
+
+Credentials come from the Secret `fitops-secrets`, created from the git-ignored `dev/secrets.env` (section 2.1). PostgreSQL creates `members_db`, `billing_db` and `classes_db`, each with its own user, on its first start with an empty disk.
+
+All commands in this section run **inside the VM** (`cd dev && vagrant ssh`); the repository is at `/vagrant`.
+
+### 3.1 Build the images
+
+```bash
+sudo bash /vagrant/dev/load-images.sh                  # all five, 20–30 minutes the first time
+sudo bash /vagrant/dev/load-images.sh class-service    # only one, after a code change
+sudo k3s ctr images ls -q | grep fitops                # the images k3s has
+```
+
+The script also restarts the deployments that already exist, so they use the new image.
+
+### 3.2 Check the manifests before a pull request
+
+```bash
+cd /vagrant
+kubectl kustomize deploy/overlays/dev > /dev/null && echo "dev builds"
+kubectl kustomize deploy/overlays/prod > /dev/null && echo "prod builds"
+kubectl kustomize clusters/dev > /dev/null && echo "clusters/dev builds"
+kubectl apply -k deploy/overlays/dev --dry-run=server
+```
+
+Every line of the dry-run should end in `(server dry run)`.
+
+### 3.3 Deploy
+
+Normal way (GitOps): merge the change to `main`, then Flux applies it within about a minute. To apply it now:
+
+```bash
+flux reconcile kustomization fitops-cluster --with-source -n flux-system
+flux get kustomizations                     # fitops-cluster  True  Applied revision: main@sha1:…
+```
+
+Test way, before a pull request only: `kubectl apply -k /vagrant/deploy/overlays/dev`. After the merge, Flux takes over the same objects. Do not change the cluster by hand afterwards (`kubectl edit`); Flux puts it back to what Git says.
+
+### 3.4 Check it works
+
+```bash
+kubectl -n fitops-dev get pods,svc,pvc,ingress -o wide
+```
+
+Expected: 7 pods `1/1 Running` (five services, `postgres-0`, `redis-0`), both PVCs `Bound`, the ingress on `192.168.56.10`.
+
+In the browser at http://192.168.56.10: register, buy a plan, book a class, see the notifications.
+
+Pod Security `restricted` is on: an unsafe pod is refused.
+
+```bash
+kubectl -n fitops-dev run root-test --image=busybox --restart=Never -- sleep 5
+# Error from server (Forbidden): … violates PodSecurity "restricted:latest" …
+```
+
+### 3.5 Data survives a restart
+
+```bash
+q() { kubectl -n fitops-dev exec postgres-0 -- psql -U postgres -d "$1" -tAc "$2"; }
+q members_db "select count(*) from members"; q billing_db "select count(*) from payments"; q classes_db "select count(*) from bookings"
+kubectl -n fitops-dev exec redis-0 -- redis-cli XLEN fitops-events
+kubectl -n fitops-dev delete pod postgres-0 redis-0
+kubectl -n fitops-dev wait --for=condition=Ready pod/postgres-0 pod/redis-0 --timeout=180s
+q members_db "select count(*) from members"; q billing_db "select count(*) from payments"; q classes_db "select count(*) from bookings"
+kubectl -n fitops-dev exec redis-0 -- redis-cli XLEN fitops-events
+```
+
+The numbers before and after are the same: each database pod keeps its own disk (PVC) when the pod is deleted.
+
+### 3.6 Daily use
+
+| Task | Command |
+| --- | --- |
+| See everything | `kubectl -n fitops-dev get all,pvc,ingress` |
+| Logs of a service | `kubectl -n fitops-dev logs deploy/class-service -f` |
+| Why a pod does not start | `kubectl -n fitops-dev describe pod <pod>` (Events at the bottom) |
+| Restart a service | `kubectl -n fitops-dev rollout restart deploy/<service>` |
+| New code in one service | `sudo bash /vagrant/dev/load-images.sh <service>` |
+| Change replicas, limits, settings | edit `deploy/…` on Windows → pull request → merge (Flux applies it) |
+| Open a database shell | `kubectl -n fitops-dev exec -it postgres-0 -- psql -U postgres -d members_db` |
+| Read the final YAML Flux applies | `kubectl kustomize /vagrant/clusters/dev \| less` |
+
+### 3.7 Reset the DEV data
+
+Deletes every member, payment, booking and event in DEV. Use it when the databases were created with other passwords.
+
+```bash
+kubectl -n fitops-dev delete statefulset postgres redis
+kubectl -n fitops-dev delete pvc data-postgres-0 data-redis-0
+flux reconcile kustomization fitops-cluster --with-source -n flux-system
+```
+
+Flux creates both again; PostgreSQL runs its init script on the new empty disk.
+
+### 3.8 If something goes wrong
+
+Look first: `kubectl -n fitops-dev get pods`, then `describe pod` and `logs` for the failing one.
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `ErrImageNeverPull` | The image is not in k3s | `sudo bash /vagrant/dev/load-images.sh <service>` |
+| `CreateContainerConfigError`, secret or key not found | DEV Secret missing | `sudo bash /vagrant/dev/setup-dev.sh --step secrets` |
+| `forbidden: violates PodSecurity "restricted"` | A container breaks a security rule (root, privileges, capabilities) | The message names the field; fix it in `deploy/` |
+| `0/1 Running` for a while | Readiness probe waiting for PostgreSQL or Redis | Wait; if it stays, check that service's logs |
+| Logs say `password authentication failed` | The database was created earlier with other passwords | Reset the DEV data (section 3.7) |
+| `CrashLoopBackOff` with `Read-only file system` | The program writes outside `/tmp` | Add an `emptyDir` volume for that folder in its `deployment.yaml` |
+| `OOMKilled` | Memory above the limit | `describe pod`; raise the limit in `deploy/` or fix the cause |
+| `404 page not found` at http://192.168.56.10 | Ingress or frontend not ready | `kubectl -n fitops-dev get ingress,pods` |
+| `502 Bad Gateway` | The service behind `/api/...` is down | Logs of that service |
+| Flux `kustomize build failed` | A YAML error on `main` | `kubectl kustomize /vagrant/clusters/dev` shows the line; fix it with a pull request |
+| Pods `Pending`, `Insufficient memory` | VM memory full | `kubectl describe node fitops-dev`; stop Jenkins for now: `sudo systemctl stop jenkins` |
