@@ -1,0 +1,18 @@
+# FitOps described once. The overlays (dev, prod) change only what differs:
+# namespace, images, replicas and sizes.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: fitops
+    includeSelectors: false
+resources:
+  - configmap.yaml
+  - postgres
+  - redis
+  - member-service
+  - membership-service
+  - class-service
+  - notification-service
+  - frontend
+  - ingress.yaml

@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-service
+  labels: { app: notification-service }
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }   # a release never drops below the wanted number of pods
+  selector:
+    matchLabels: { app: notification-service }
+  template:
+    metadata:
+      labels: { app: notification-service }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8004"
+        prometheus.io/path: /metrics
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: notification-service
+          image: fitops/notification-service                    # name, tag or digest set by the overlay
+          ports: [{ name: http, containerPort: 8004 }]
+          envFrom:
+            - configMapRef: { name: fitops-config }
+          env:
+            - { name: SERVICE_NAME, value: notification-service }
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: fitops-secrets, key: JWT_SECRET } }
+            - { name: REDIS_URL, value: "redis://redis:6379/0" }
+          readinessProbe:                      # "can I take traffic?" (checks the database)
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:                       # "am I stuck?" (restart if it fails)
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            failureThreshold: 3
+          lifecycle:
+            preStop:                           # finish in-flight requests before the pod stops
+              exec: { command: ["sleep", "5"] }
+          resources:
+            requests: { cpu: 50m, memory: 96Mi }
+            limits:   { memory: 192Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}

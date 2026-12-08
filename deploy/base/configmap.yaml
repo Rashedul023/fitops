@@ -1,0 +1,10 @@
+# Settings shared by every service (nothing secret). Credentials are in the Secret "fitops-secrets".
+# APP_VERSION is not set here: it is built into each image.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fitops-config
+data:
+  LOG_LEVEL: INFO
+  GYM_TIMEZONE: Asia/Dhaka
+  EVENT_STREAM: fitops-events

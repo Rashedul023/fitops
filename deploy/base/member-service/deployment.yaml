@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: member-service
+  labels: { app: member-service }
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }   # a release never drops below the wanted number of pods
+  selector:
+    matchLabels: { app: member-service }
+  template:
+    metadata:
+      labels: { app: member-service }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8001"
+        prometheus.io/path: /metrics
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: member-service
+          image: fitops/member-service                    # name, tag or digest set by the overlay
+          ports: [{ name: http, containerPort: 8001 }]
+          envFrom:
+            - configMapRef: { name: fitops-config }
+          env:
+            - { name: SERVICE_NAME, value: member-service }
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: fitops-secrets, key: JWT_SECRET } }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: fitops-secrets, key: MEMBERS_DB_PASSWORD } }
+            - { name: DATABASE_URL, value: "postgresql://members_user:$(DB_PASSWORD)@postgres:5432/members_db" }
+          readinessProbe:                      # "can I take traffic?" (checks the database)
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:                       # "am I stuck?" (restart if it fails)
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            failureThreshold: 3
+          lifecycle:
+            preStop:                           # finish in-flight requests before the pod stops
+              exec: { command: ["sleep", "5"] }
+          resources:
+            requests: { cpu: 50m, memory: 96Mi }
+            limits:   { memory: 192Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
