@@ -77,7 +77,7 @@ install_flux_cli() {
 
 install_flux_controllers() {
   log "installing Flux controllers (flux install is idempotent)"
-  flux install --namespace=flux-system --timeout=15m
+  flux install --namespace=flux-system --timeout=15m   # first boot downloads the images
   flux check --timeout=10m
 }
 

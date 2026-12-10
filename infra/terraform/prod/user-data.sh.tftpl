@@ -1,0 +1,83 @@
+#!/bin/bash
+# FitOps PROD server, first boot only (cloud-init runs this once).
+# Log: /var/log/fitops-cloud-init.log . Terraform fills region, account_id, param_prefix
+# and the two base64 files. There is no secret in this file.
+set -euo pipefail
+exec > >(tee -a /var/log/fitops-cloud-init.log) 2>&1
+echo "=== FitOps PROD first boot $(date -Is) ==="
+REGION="${region}"
+PARAM_PREFIX="${param_prefix}"
+export PATH=/snap/bin:/usr/local/bin:$PATH
+
+# 1. Memory headroom on a 4 GB server: 2 GB swap, used only under pressure
+if [ ! -f /swapfile ]; then
+  fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+echo 'vm.swappiness=10' > /etc/sysctl.d/99-fitops.conf && sysctl --system >/dev/null
+timedatectl set-timezone Asia/Dhaka
+
+# 2. AWS CLI (read the Flux key, log in to ECR)
+command -v aws >/dev/null || snap install aws-cli --classic
+
+# 3. Pinned versions, the shared installer, and the Flux deploy key from Parameter Store
+install -d -m 700 /opt/fitops
+echo '${versions_b64}'  | base64 -d | tr -d '\r' > /opt/fitops/versions.env
+echo '${installer_b64}' | base64 -d | tr -d '\r' > /opt/fitops/install-k3s-flux.sh
+aws ssm get-parameter --region "$REGION" --name "$PARAM_PREFIX/flux-deploy-key" \
+  --with-decryption --query Parameter.Value --output text > /opt/fitops/flux-deploy-key
+chmod 600 /opt/fitops/flux-deploy-key
+
+# 4. ECR login for the pods: a Secret "ecr-pull" in fitops-prod, refreshed at boot and every 6 h
+#    (ECR tokens last 12 h). The node role may pull only from my repositories.
+cat > /usr/local/bin/fitops-ecr-secret <<'EOS'
+#!/bin/bash
+set -euo pipefail
+export PATH=/snap/bin:/usr/local/bin:$PATH KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+TOKEN=$(aws ecr get-login-password --region REGION_HERE)
+kubectl create namespace fitops-prod --dry-run=client -o yaml | kubectl apply -f -
+kubectl -n fitops-prod create secret docker-registry ecr-pull \
+  --docker-server=REGISTRY_HERE --docker-username=AWS --docker-password="$TOKEN" \
+  --dry-run=client -o yaml | kubectl apply -f -
+echo "ecr-pull refreshed $(date -Is)"
+EOS
+sed -i "s|REGION_HERE|$REGION|; s|REGISTRY_HERE|${account_id}.dkr.ecr.$REGION.amazonaws.com|" /usr/local/bin/fitops-ecr-secret
+chmod 755 /usr/local/bin/fitops-ecr-secret
+
+cat > /etc/systemd/system/fitops-ecr-secret.service <<'EOS'
+[Unit]
+Description=Refresh the ECR pull secret for FitOps
+After=k3s.service
+Requires=k3s.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/fitops-ecr-secret
+EOS
+cat > /etc/systemd/system/fitops-ecr-secret.timer <<'EOS'
+[Unit]
+Description=Refresh the ECR pull secret at boot and every 6 hours
+[Timer]
+OnBootSec=90s
+OnUnitActiveSec=6h
+[Install]
+WantedBy=timers.target
+EOS
+
+# 5. k3s + Flux with the SAME installer as DEV, pointed at clusters/prod
+set -a; source /opt/fitops/versions.env; set +a
+unset NODE_IP                      # DEV-only; on AWS k3s uses the private IP
+export ENVIRONMENT=prod
+export FLUX_KEY_FILE=/opt/fitops/flux-deploy-key
+export K3S_EXTRA_CONFIG='kubelet-arg:
+  - "system-reserved=memory=256Mi"
+  - "kube-reserved=memory=256Mi"
+  - "eviction-hard=memory.available<100Mi"'
+bash /opt/fitops/install-k3s-flux.sh
+
+# 6. ECR login now, then let Flux finish (External Secrets first, then FitOps)
+systemctl daemon-reload
+systemctl enable --now fitops-ecr-secret.timer
+systemctl start fitops-ecr-secret.service
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+flux reconcile kustomization apps -n flux-system --timeout=15m || echo "apps not Ready yet: run 'flux get kustomizations'"
+echo "=== FitOps PROD first boot finished $(date -Is) ==="
