@@ -1,0 +1,43 @@
+# PROD only: give postgres and redis time to start on a busy first boot.
+# startupProbe: liveness/readiness wait until it passes (up to 30 x 10 s = 5 min),
+# so a slow first-time database setup is never killed half-way.
+# timeoutSeconds 5: the default 1 s is too short when the server is busy.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  template:
+    spec:
+      containers:
+        - name: postgres
+          startupProbe:
+            exec: { command: ["pg_isready", "-U", "postgres", "-h", "127.0.0.1"] }
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            timeoutSeconds: 5
+          livenessProbe:
+            timeoutSeconds: 5
+            failureThreshold: 5
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+spec:
+  template:
+    spec:
+      containers:
+        - name: redis
+          startupProbe:
+            exec: { command: ["redis-cli", "ping"] }
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            timeoutSeconds: 5
+          livenessProbe:
+            timeoutSeconds: 5
+            failureThreshold: 5

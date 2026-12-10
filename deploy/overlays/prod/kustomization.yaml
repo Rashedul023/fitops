@@ -34,6 +34,8 @@ replicas:
   - { name: notification-service, count: 2 }
   - { name: frontend,             count: 2 }
 patches:
+  # slow first boot: startup probes for postgres and redis
+  - path: probes-patch.yaml
   # login for the private ECR registry (the Secret is made on the PROD server at boot)
   - target: { kind: Deployment }
     patch: |-
