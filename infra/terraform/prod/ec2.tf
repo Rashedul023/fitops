@@ -39,7 +39,9 @@ resource "aws_instance" "app" {
   }
 
   credit_specification {
-    cpu_credits = "standard" # no extra charge for CPU bursts
+    # unlimited: a new t3a in "standard" starts with 0 CPU credits, so first boot
+    # and every rebuild were capped at ~20% CPU (80% steal). Extra cost only above baseline.
+    cpu_credits = "unlimited"
   }
 
   root_block_device {
