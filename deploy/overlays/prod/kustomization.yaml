@@ -14,19 +14,19 @@ resources:
 images:
   - name: fitops/member-service
     newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-member-service
-    newTag: not-built-yet
+    digest: sha256:65364035b9f62c9bf17822bb8a5a59e2c5b6764f756e12488aeef35f4217f1ce
   - name: fitops/membership-service
     newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-membership-service
-    newTag: not-built-yet
+    digest: sha256:2717e1f11b8654fefc1b8adc5d2a90b735c15d951e25f219a59e7c9dff6dbd4b
   - name: fitops/class-service
     newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-class-service
-    newTag: not-built-yet
+    digest: sha256:7d2e2e9a5670c5c555c80635dc1e135d9aa4db4e10b86e0ad65a7c1e22c6809e
   - name: fitops/notification-service
     newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-notification-service
-    newTag: not-built-yet
+    digest: sha256:5805d4b17524abf31580e900671dd97ccf4e10fdec530b4634d1999975fd2283
   - name: fitops/frontend
     newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-frontend
-    newTag: not-built-yet
+    digest: sha256:498b82bd50b81f9da3714cef358c3815965e81184f573004f2a5eb7a55b20905
 replicas:
   - { name: member-service,       count: 2 }
   - { name: membership-service,   count: 2 }
