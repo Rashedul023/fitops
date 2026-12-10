@@ -27,3 +27,14 @@ output "scheduler_role_arn" {
   description = "Role used by the start/stop schedules (Day 9)"
   value       = aws_iam_role.scheduler.arn
 }
+
+
+output "instance_id" {
+  description = "The PROD server"
+  value       = aws_instance.app.id
+}
+
+output "prod_url" {
+  description = "PROD URL right after apply; the IP changes at every start, use scripts/prod-url.sh later"
+  value       = "http://${aws_instance.app.public_ip}"
+}
