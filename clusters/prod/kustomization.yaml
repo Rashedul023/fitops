@@ -1,0 +1,8 @@
+# Entry point Flux reads in PROD (path ./clusters/prod).
+# Order: the namespace, then platform add-ons (External Secrets), then FitOps (needs its CRDs).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - platform.yaml
+  - apps.yaml

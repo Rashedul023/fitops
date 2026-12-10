@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: fitops-prod
+  labels:
+    app.kubernetes.io/part-of: fitops
+    environment: prod
+    # Pod Security "restricted": refuses pods that run as root or keep extra rights (TSD 8.1)
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
