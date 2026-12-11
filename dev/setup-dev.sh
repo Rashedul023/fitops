@@ -168,20 +168,36 @@ RC
 
 check() {
   set +e
-  local ok="OK  " no="MISS"
-  row() { printf '  %-5s %-12s %s\n' "$1" "$2" "$3"; }
+  local ok="OK  " no="MISS" bad="FAIL" wait="WAIT" problems=0
+  row() { printf '  %-5s %-12s %s\n' "$1" "$2" "$3"; if [[ "$1" =~ ^(MISS|FAIL) ]]; then problems=$((problems + 1)); fi; }
   echo
   echo "FitOps DEV VM check  ($(date '+%Y-%m-%d %H:%M'))"
   echo "  ----------------------------------------------------------------"
   command -v docker >/dev/null && row "$ok" docker "$(docker --version | cut -d, -f1)" || row "$no" docker "not installed"
   command -v k3s >/dev/null && row "$ok" k3s "$(k3s --version | head -1 | awk '{print $3}')" || row "$no" k3s "not installed"
+
+  # node: OK only when the node is Ready
   if kubectl get nodes >/dev/null 2>&1; then
-    row "$ok" node "$(kubectl get nodes --no-headers | awk '{print $1" "$2}') ip=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[0].address}')"
+    local nstat ninfo
+    nstat=$(kubectl get nodes --no-headers | awk 'NR==1{print $2}')
+    ninfo="$(kubectl get nodes --no-headers | awk 'NR==1{print $1" "$2}') ip=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[0].address}')"
+    if [ "$nstat" = "Ready" ]; then row "$ok" node "$ninfo"; else row "$bad" node "$ninfo"; fi
   else row "$no" node "kubectl cannot reach the cluster"; fi
+
   command -v flux >/dev/null && row "$ok" flux "$(flux version --client 2>/dev/null | awk '{print $2}')" || row "$no" flux "not installed"
+
+  # flux-sync: OK only when the Kustomization is Ready=True; False = FAIL; Unknown = still reconciling
   if kubectl -n flux-system get kustomization fitops-cluster >/dev/null 2>&1; then
-    row "$ok" flux-sync "$(kubectl -n flux-system get kustomization fitops-cluster -o jsonpath='{.status.conditions[?(@.type=="Ready")].status} {.status.conditions[?(@.type=="Ready")].message}' | cut -c1-70)"
+    local fready fmsg
+    fready=$(kubectl -n flux-system get kustomization fitops-cluster -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}')
+    fmsg=$(kubectl -n flux-system get kustomization fitops-cluster -o jsonpath='{.status.conditions[?(@.type=="Ready")].message}' | cut -c1-70)
+    case "$fready" in
+      True)  row "$ok"   flux-sync "Ready: $fmsg" ;;
+      False) row "$bad"  flux-sync "$fmsg" ;;
+      *)     row "$wait" flux-sync "${fready:-no status yet}: ${fmsg:-reconciling, run --check again in a minute}" ;;
+    esac
   else row "$no" flux-sync "not connected to Git (deploy key missing?)"; fi
+
   command -v kustomize >/dev/null && row "$ok" kustomize "$(kustomize version)" || row "$no" kustomize "not installed"
   command -v helm >/dev/null && row "$ok" helm "$(helm version --short)" || row "$no" helm "not installed"
   command -v java >/dev/null && row "$ok" java "$(java -version 2>&1 | head -1)" || row "$no" java "not installed"
@@ -191,6 +207,8 @@ check() {
   kubectl -n fitops-dev get secret fitops-secrets >/dev/null 2>&1 && row "$ok" secrets "fitops-dev/fitops-secrets present" || row "$no" secrets "fitops-dev/fitops-secrets missing"
   row "    " ports "$(ss -tlnH | awk '{print $4}' | grep -Eo ':(80|443|6443|'"${JENKINS_PORT}"')$' | sort -u | tr '\n' ' ')"
   row "    " memory "$(free -h | awk '/Mem:/{print "used "$3" of "$2}')"
+  echo "  ----------------------------------------------------------------"
+  if [ "$problems" -eq 0 ]; then echo "  All checks OK"; else echo "  $problems problem(s): see the MISS/FAIL rows"; fi
   echo
   set -e
 }
