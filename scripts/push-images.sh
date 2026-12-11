@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Builds the 5 FitOps images with Docker Desktop, pushes them to my ECR repos and pins
-# the PROD overlay to their digests (Day 8, refs #660652).
+# Builds FitOps images with Docker Desktop, pushes them to my ECR repos and pins
+# the PROD overlay to their digests (Day 8 #660652; generator added Day 9 #660657).
+# All six images by default, or only the ones named:  bash scripts/push-images.sh generator
 # Tag = git short commit, because the ECR repos are IMMUTABLE (a tag can never be reused).
 # Run from the repo root in Git Bash:  export AWS_PROFILE=fitops;  bash scripts/push-images.sh
 set -euo pipefail
@@ -10,17 +11,18 @@ ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
 REGISTRY="$ACCOUNT.dkr.ecr.$REGION.amazonaws.com"
 OVERLAY=deploy/overlays/prod/kustomization.yaml
 TAG=$(git rev-parse --short HEAD)
-SERVICES="member-service membership-service class-service notification-service frontend"
+SERVICES="${*:-member-service membership-service class-service notification-service frontend generator}"
 
-[ -z "$(git status --porcelain -- services frontend 2>/dev/null)" ] || \
-  echo "WARNING: uncommitted changes in services/ or frontend/ - the tag $TAG will not match them"
+[ -z "$(git status --porcelain -- services frontend tools 2>/dev/null)" ] || \
+  echo "WARNING: uncommitted changes in services/, frontend/ or tools/ - the tag $TAG will not match them"
 
 aws ecr get-login-password --region "$REGION" | docker login --username AWS --password-stdin "$REGISTRY"
 
 for svc in $SERVICES; do
   repo="trainee-30251-fitops-ecr-$svc"
   image="$REGISTRY/$repo:$TAG"
-  if [ -d "services/$svc" ]; then ctx="services/$svc"; else ctx="$svc"; fi
+  if [ -d "services/$svc" ]; then ctx="services/$svc"; elif [ -d "tools/$svc" ]; then ctx="tools/$svc"; else ctx="$svc"; fi
+  [ -d "$ctx" ] || { echo "unknown image: $svc"; exit 1; }
 
   if aws ecr describe-images --region "$REGION" --repository-name "$repo" \
        --image-ids imageTag="$TAG" >/dev/null 2>&1; then
