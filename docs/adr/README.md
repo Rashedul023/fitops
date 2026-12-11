@@ -20,3 +20,9 @@ One file per decision: problem, options, decision, why, consequences. New record
 | [DR-14](0014-terraform-state.md) | Terraform: two stacks, S3 state with native locking | Accepted |
 | [DR-15](0015-network-public-ip.md) | Network without NAT gateway or Elastic IP | Accepted |
 | [DR-16](0016-dev-images.md) | DEV images built inside the VM until Jenkins (Week 3) | Accepted |
+| [DR-17](0017-prod-secrets.md) | PROD secrets in Parameter Store, synced by External Secrets | Accepted |
+| [DR-18](0018-admin-access-ssm.md) | Admin access to PROD through SSM Session Manager | Accepted |
+| [DR-19](0019-pod-iam.md) | AWS access for pods through the node role (IMDSv2), for now | Accepted |
+| [DR-20](0020-cpu-credits.md) | Unlimited CPU credits for the PROD server | Accepted |
+| [DR-21](0021-ecr-pull-secret.md) | ECR login for k3s with a refreshed pull Secret | Accepted |
+| [DR-22](0022-rebuild-without-database.md) | A full PROD rebuild comes back without the database (until Week 4) | Accepted |
