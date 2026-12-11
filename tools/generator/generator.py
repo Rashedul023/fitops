@@ -102,7 +102,7 @@ def main():
         if random.random() >= BOOK_RATE:
             continue
         status, sessions = call("GET", "/api/classes/sessions")
-        free = [s for s in (sessions or []) if s.get("spots_left", 0) > 0] if status == 200 else []
+        free = [s for s in (sessions or []) if int(s.get("spots_left") or 0) > 0] if status == 200 else []  # pg sends counts as text
         for session in random.sample(free, k=min(len(free), random.randint(1, 2))):
             status, _ = call("POST", f"/api/classes/sessions/{session['id']}/book", {}, token)
             if status in (200, 201):
