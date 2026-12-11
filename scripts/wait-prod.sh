@@ -4,7 +4,7 @@
 # Ready = the page gives 200 AND an API call through nginx gives anything but 5xx
 # (502/503/504 means nginx is up but the service behind it is not). API_PATH can be changed.
 set -uo pipefail
-API_PATH=${API_PATH:-/api/classes}
+API_PATH=${API_PATH:-/api/classes/sessions}   # a real API route (served by class-service)
 max=$(( ${1:-30} * 60 )); start=$(date +%s)
 echo "$(date '+%F %T') waiting for PROD..."
 while :; do
