@@ -31,7 +31,7 @@ images:
     digest: sha256:498b82bd50b81f9da3714cef358c3815965e81184f573004f2a5eb7a55b20905
   - name: fitops/generator
     newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-generator
-    newTag: not-built-yet
+    digest: sha256:b5bc8d430fae4d1436e851519b64fa782c86cc09755a1469321a8648f477e266
 replicas:
   - { name: member-service,       count: 2 }
   - { name: membership-service,   count: 2 }
