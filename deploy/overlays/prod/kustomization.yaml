@@ -1,5 +1,6 @@
 # PROD: 2 replicas of every stateless service, images from ECR pinned by digest,
-# PodDisruptionBudgets, and the Secret "fitops-secrets" built from Parameter Store.
+# PodDisruptionBudgets, startup probes for postgres/redis, the Secret "fitops-secrets"
+# built from Parameter Store, and the data generator CronJob.
 # The namespace itself (Pod Security restricted) is in clusters/prod/namespace.yaml.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -9,6 +10,7 @@ resources:
   - pdb.yaml
   - secret-store.yaml
   - external-secret.yaml
+  - generator-cronjob.yaml
 # ECR names follow the AWS guideline: trainee-30251-fitops-ecr-<service>.
 # scripts/push-images.sh replaces each "newTag"/"digest" line with the pushed image's digest.
 images:
@@ -27,6 +29,9 @@ images:
   - name: fitops/frontend
     newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-frontend
     digest: sha256:498b82bd50b81f9da3714cef358c3815965e81184f573004f2a5eb7a55b20905
+  - name: fitops/generator
+    newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-generator
+    newTag: not-built-yet
 replicas:
   - { name: member-service,       count: 2 }
   - { name: membership-service,   count: 2 }

@@ -1,0 +1,43 @@
+# Data generator (#660657, MH-8): realistic sign-ups, payments and bookings through the real API,
+# every hour from 09:00 to 18:00, Monday to Friday, Dhaka time (office 08:00–19:00; server up 07:45–19:30).
+# PROD only. The image is pinned by digest in kustomization.yaml (images: fitops/generator).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: data-generator
+  labels: { app: data-generator }
+spec:
+  schedule: "0 9-18 * * 1-5"
+  timeZone: Asia/Dhaka
+  concurrencyPolicy: Forbid          # never two runs at once
+  startingDeadlineSeconds: 600       # server started late? run if within 10 min, otherwise skip
+  successfulJobsHistoryLimit: 7      # one working day of history (the evidence)
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 300     # a stuck run is stopped after 5 min
+      template:
+        metadata:
+          labels: { app: data-generator }
+        spec:
+          restartPolicy: Never
+          imagePullSecrets: [{ name: ecr-pull }]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: generator
+              image: fitops/generator
+              env:
+                - { name: BASE_URL,    value: "http://frontend:8080" }   # same path as customers: nginx /api
+                - { name: MIN_SIGNUPS, value: "2" }
+                - { name: MAX_SIGNUPS, value: "6" }
+              resources:
+                requests: { cpu: 10m, memory: 32Mi }
+                limits:   { memory: 64Mi }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
