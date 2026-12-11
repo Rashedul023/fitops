@@ -1,6 +1,6 @@
 # FitOps Runbook
 
-**Version:** 1.3 · **Date:** 2026-12-08 · Added section 3 (FitOps on Kubernetes in DEV)
+**Version:** 1.4 · **Date:** 2026-12-11 · Added section 4 (PROD on AWS)
 
 How to run and operate FitOps from this repository, step by step. Each procedure lists what you need, the exact commands, and how to check it worked. New sections are added as each part of the platform is built.
 
@@ -371,7 +371,7 @@ vagrant destroy -f
 time vagrant up
 ```
 
-Measured on 7 Dec 2026: about <mm:ss>, no manual step. After a rebuild, Jenkins asks for the first-login setup again (section 2.2).
+Measured on 7 Dec 2026: 23 min 26 s (`time vagrant up` on a fresh VM, see #660638), no manual step. After a rebuild, Jenkins asks for the first-login setup again (section 2.2).
 
 ### 2.7 Change a version
 
@@ -533,3 +533,150 @@ Look first: `kubectl -n fitops-dev get pods`, then `describe pod` and `logs` for
 | `502 Bad Gateway` | The service behind `/api/...` is down | Logs of that service |
 | Flux `kustomize build failed` | A YAML error on `main` | `kubectl kustomize /vagrant/clusters/dev` shows the line; fix it with a pull request |
 | Pods `Pending`, `Insufficient memory` | VM memory full | `kubectl describe node fitops-dev`; stop Jenkins for now: `sudo systemctl stop jenkins` |
+
+
+
+
+### For PROD on AWS (section 4)
+
+| Tool | Version | Check |
+| --- | --- | --- |
+| AWS CLI v2, profile `fitops` | 2.x | `aws sts get-caller-identity --profile fitops` |
+| Session Manager plugin | any recent | `session-manager-plugin --version` |
+| Terraform | 1.10 or newer | `terraform version` |
+| Docker Desktop, running (VM halted) | any recent | `docker version` |
+
+## 4. PROD on AWS
+
+PROD is one t3a.medium EC2 in ap-south-1. Terraform creates it; at first boot cloud-init installs k3s and Flux with the same script as DEV (`scripts/install-k3s-flux.sh`, `ENVIRONMENT=prod`), and Flux deploys `clusters/prod` from GitHub. Nobody logs in to install anything.
+
+```
+laptop: set-secrets.sh → Parameter Store     push-images.sh → ECR     git merge → GitHub main
+        terraform apply → EC2 → cloud-init → k3s + Flux → External Secrets → FitOps (port 80)
+```
+
+Two Terraform stacks: `infra/terraform/bootstrap` (state bucket, data buckets, ECR, SNS; kept for the whole project) and `infra/terraform/prod` (network, IAM, EC2, schedules; can be destroyed and rebuilt). Every command below is run from the repository root in Git Bash with:
+
+```bash
+export AWS_PROFILE=fitops
+```
+
+### 4.1 One-time setup (local files, never committed)
+
+1. **Secrets** (new random values, different from DEV):
+   ```bash
+   mkdir -p ~/.fitops && chmod 700 ~/.fitops
+   for k in JWT_SECRET POSTGRES_PASSWORD MEMBERS_DB_PASSWORD BILLING_DB_PASSWORD CLASSES_DB_PASSWORD; do
+     echo "$k=$(openssl rand -hex 24)"; done > ~/.fitops/prod-secrets.env
+   ```
+2. **Flux deploy key for PROD** (read-only):
+   ```bash
+   ssh-keygen -t ed25519 -N "" -C flux-prod -f ~/.fitops/flux-prod-deploy-key
+   ```
+   GitHub → repository Settings → Deploy keys → Add: title `flux-prod`, paste the `.pub` line, **Allow write access unticked**.
+3. Keep `~/.fitops/` safe: it is the only copy of the PROD secrets outside AWS.
+
+### 4.2 Build the bootstrap stack (once per account)
+
+```bash
+cd infra/terraform/bootstrap
+terraform init && terraform plan -out=tfplan && terraform apply tfplan && rm tfplan
+```
+Confirm the SNS subscription from the email AWS sends. (First build only: the stack starts with local state, then `backend.tf` is enabled and `terraform init -migrate-state` moves the state into the new bucket.)
+
+### 4.3 Put the secrets into Parameter Store
+
+```bash
+bash scripts/set-secrets.sh
+```
+Expected: six `created` (or `updated`) lines and a table of names, all `SecureString`. Values are never printed.
+
+### 4.4 Push the images and pin them
+
+```bash
+bash scripts/push-images.sh                 # all six images, or name some: push-images.sh generator
+git diff deploy/overlays/prod/kustomization.yaml   # each image now has "digest: sha256:..."
+```
+Commit the overlay change, open a PR and merge it **before** building PROD: the new server reads `main` when it boots.
+
+### 4.5 Build PROD
+
+```bash
+cd infra/terraform/prod
+terraform init
+terraform plan -out=tfplan        # first build: everything to add; later: check what changes
+terraform apply tfplan && rm tfplan
+cd ../../..
+bash scripts/wait-prod.sh          # about 10–15 min on a new server
+```
+
+### 4.6 Check it works
+
+```bash
+bash scripts/prod-url.sh           # open it: sign up, log in, buy a plan, book a class
+bash scripts/prod-shell.sh         # then, inside:
+sudo -i
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+flux get kustomizations                                  # fitops-cluster, platform, apps: True
+kubectl -n fitops-prod get pods                          # 2 of each service, postgres-0, redis-0: 1/1
+kubectl -n fitops-prod get externalsecret                # fitops-secrets: SecretSynced
+exit; exit
+```
+First-boot log on the server: `sudo tail -40 /var/log/fitops-cloud-init.log` (ends with `FitOps PROD first boot finished`).
+
+### 4.7 Daily schedule (start 07:45, stop 19:30)
+
+EventBridge Scheduler starts the server Monday to Friday at 07:45 and stops it every day at 19:30 (Dhaka time), around office hours 08:00–19:00, group `trainee-30251-fitops-schedules`. After a start FitOps comes back by itself in 2–4 min; **the public IP changes**, so use `prod-url.sh`.
+
+| I want to… | Do this (in `infra/terraform/prod`) |
+| --- | --- |
+| Skip the next morning start (holiday, e.g. Wed 16 Dec) | `terraform apply -var holiday=true` the evening before; `terraform apply` the evening after |
+| Work later than 19:30 | `terraform apply -var schedules_enabled=false`; `terraform apply` when done |
+| See what the schedules did | `bash scripts/schedule-history.sh` |
+| Stop or start by hand | `aws ec2 stop-instances` / `start-instances --instance-ids $(terraform output -raw instance_id)` |
+
+Record every weekend or holiday stop with a note on Redmine.
+
+### 4.8 Data generator
+
+The CronJob `data-generator` (in `deploy/overlays/prod/generator-cronjob.yaml`) runs every hour from 09:00 to 18:00, Monday to Friday. Each run signs up 2–6 members through the real API; most buy a plan and many book a class.
+
+```bash
+# inside the SSM session, as root
+kubectl -n fitops-prod get cronjob data-generator
+kubectl -n fitops-prod get jobs                                   # last 7 runs
+kubectl -n fitops-prod logs job/<job-name>                         # "run finished" with counts
+kubectl -n fitops-prod create job --from=cronjob/data-generator gen-manual-$(date +%H%M)   # run now
+kubectl -n fitops-prod patch cronjob data-generator -p '{"spec":{"suspend":true}}'          # pause now (Flux may undo it; to keep it paused, set suspend: true in Git)
+```
+
+### 4.9 Rebuild PROD from scratch
+
+```bash
+cd infra/terraform/prod
+terraform destroy -auto-approve
+cd ../../..
+{ date; ( cd infra/terraform/prod && terraform apply -auto-approve ); bash scripts/wait-prod.sh; date; } 2>&1 | tee ~/rebuild-apply.log
+```
+Secrets, images and state survive (they are outside this stack). **The database does not** until restore-if-empty is added (Week 4). Measured on 10 Dec 2026: about 3 min 40 s (apply 34 s, then the site answered after 3 min 5 s; see #660653).
+
+### 4.10 Tags and names
+
+```bash
+bash scripts/check-tags.sh         # every row OK, last line "N resources, 0 with problems"
+```
+
+### 4.11 If something goes wrong
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `start-session`: `TargetNotConnected` | agent not registered yet | wait 2–3 min after a start |
+| `SessionManagerPlugin is not found` | plugin missing | install it, open a new Git Bash |
+| AWS says `AccessDenied` on `parameter/C:/Program Files/Git/...` | Git Bash rewrote the path | `export MSYS_NO_PATHCONV=1` (the scripts already do) |
+| Pods `ImagePullBackOff` | `ecr-pull` Secret missing or old | `sudo systemctl start fitops-ecr-secret.service`, then delete the pod |
+| Pods `CreateContainerConfigError` | `fitops-secrets` not made yet | `kubectl -n fitops-prod get externalsecret`; check the parameter names |
+| `flux get kustomizations`: `apps` not Ready | waiting for `platform`, or a pod not Ready | `flux get helmreleases -A`; `kubectl -n fitops-prod get pods` |
+| Very slow first boot, `top` shows high `st` | CPU credits used up | the instance must be `unlimited` (DR-20): `aws ec2 describe-instance-credit-specifications` |
+| Services: `no pg_hba.conf entry` / `database "postgres" does not exist` | PostgreSQL first setup was interrupted | reset the empty volume: suspend `apps`, scale postgres to 0, delete PVC `data-postgres-0`, resume |
+| Server did not start in the morning | holiday switch on, or the start failed | `bash scripts/schedule-history.sh`; start by hand |
+| Generator job failed | FitOps not up yet at that hour | `kubectl -n fitops-prod logs job/<name>`; the next hour runs again |
