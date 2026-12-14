@@ -11,7 +11,7 @@ RUN npm run build
 
 # ---- runtime stage: nginx serves the files and routes /api to the services ----
 # Official nginx image that runs as a non-root user (UID 101) and listens on port 8080
-FROM nginxinc/nginx-unprivileged:stable-alpine
+FROM nginxinc/nginx-unprivileged:mainline-alpine
 
 # Apply the latest Alpine security fixes; drop the default site (replaced by our template)
 USER root

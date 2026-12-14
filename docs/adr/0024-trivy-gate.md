@@ -18,3 +18,5 @@
 **Why.** A gate people trust has to be red only when there is something to do.
 
 **Consequences.** A blocked build is fixed by updating the package or the base image named in the report, or, if it can't be fixed and isn't reachable, by a `.trivyignore` entry with a reason and `exp:` date, reviewed in the PR. ECR's scan-on-push stays on as a second look.
+
+**First real block (14 Dec).** The first main build was blocked: glibc (the fix was missed because the apt upgrade step came from Docker's cache), setuptools copied inside pip, and nginx 1.30.6 in the stable image. Fixes: builds use `--no-cache` (and the build cache is cleared after each build); the Python runtime images remove pip after installing packages (as class-service removes npm); the frontend uses nginx mainline until the stable image has the fix.
