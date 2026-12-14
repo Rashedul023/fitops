@@ -1,0 +1,8 @@
+# Accepted vulnerabilities for the Trivy gate (DR-24).
+# Only for a finding that can't be fixed by updating a package or the base image.
+# Format: a comment line with the reason, then the ID with an expiry date (exp:), after
+# which the finding blocks builds again, so every exception is reviewed.
+#
+# Example:
+# Not reachable: FitOps never calls the vulnerable function. Owner: Rashed.
+# CVE-2099-12345 exp:2026-12-24
