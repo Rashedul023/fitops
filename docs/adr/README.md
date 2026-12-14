@@ -26,3 +26,4 @@ One file per decision: problem, options, decision, why, consequences. New record
 | [DR-20](0020-cpu-credits.md) | Unlimited CPU credits for the PROD server | Accepted |
 | [DR-21](0021-ecr-pull-secret.md) | ECR login for k3s with a refreshed pull Secret | Accepted |
 | [DR-22](0022-rebuild-without-database.md) | A full PROD rebuild comes back without the database (until Week 4) | Accepted |
+| [DR-23](0023-ci-aws-access.md) | Jenkins reaches AWS through a CI user that can only assume role-ci | Accepted |

@@ -85,17 +85,66 @@ step_tools() {
   fi
 }
 
+# AWS CLI v2: Jenkins pushes to ECR with it (it assumes role-ci first)
+install_awscli() {
+  if command -v aws >/dev/null 2>&1; then
+    log "AWS CLI already installed: $(aws --version 2>&1 | cut -d' ' -f1)"
+    return 0
+  fi
+  log "installing AWS CLI v2"
+  local tmp; tmp=$(mktemp -d)
+  curl -fsSL -o "$tmp/awscliv2.zip" "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip"
+  unzip -q "$tmp/awscliv2.zip" -d "$tmp"
+  "$tmp/aws/install"
+  rm -rf "$tmp"
+}
+
+# Trivy: pinned version, checked against the release's checksum file before install
+install_trivy() {
+  if command -v trivy >/dev/null 2>&1 && trivy --version 2>/dev/null | grep -qF "Version: ${TRIVY_VERSION}"; then
+    log "Trivy ${TRIVY_VERSION} already installed"
+    return 0
+  fi
+  log "installing Trivy ${TRIVY_VERSION}"
+  local tmp f base
+  tmp=$(mktemp -d)
+  f="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+  base="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"
+  curl -fsSL -o "$tmp/$f" "$base/$f"
+  curl -fsSL -o "$tmp/checksums.txt" "$base/trivy_${TRIVY_VERSION}_checksums.txt"
+  (cd "$tmp" && grep " ${f}\$" checksums.txt | sha256sum -c -)     # stops here if the file was changed
+  tar -xzf "$tmp/$f" -C "$tmp" trivy
+  install -m 0755 "$tmp/trivy" /usr/local/bin/trivy
+  rm -rf "$tmp"
+}
+
 step_jenkins() {
-  # Port and heap set BEFORE install, so Jenkins starts on JENKINS_PORT the first time.
+  local jhome=/var/lib/jenkins
+  local src="$REPO_DIR/dev/.secrets"
+  local csec="$jhome/casc-secrets"
+  local have_secrets=no
+  # CI tool versions (TRIVY_VERSION, JENKINS_PLUGIN_MANAGER_VERSION)
+  set -a
+  # shellcheck disable=SC1090
+  source <(tr -d '\r' < "$REPO_DIR/dev/jenkins/ci-versions.env")
+  set +a
+  if [ -f "$src/jenkins.env" ] && [ -f "$src/jenkins-deploy-key" ]; then have_secrets=yes; fi
+
+  # 1. Jenkins (as on Day 5). The service settings are a systemd drop-in, so a package
+  #    upgrade never overwrites them. JCasC is switched on only when its secrets exist.
   mkdir -p /etc/systemd/system/jenkins.service.d
-  cat > /etc/systemd/system/jenkins.service.d/override.conf <<CONF
-[Service]
-Environment="JENKINS_PORT=${JENKINS_PORT}"
-Environment="JAVA_OPTS=-Djava.awt.headless=true -Xmx${JENKINS_HEAP}"
-CONF
+  {
+    echo "[Service]"
+    echo "Environment=\"JENKINS_PORT=${JENKINS_PORT}\""
+    echo "Environment=\"JAVA_OPTS=-Djava.awt.headless=true -Xmx${JENKINS_HEAP} -Djenkins.install.runSetupWizard=false\""
+    if [ "$have_secrets" = yes ]; then
+      echo "Environment=\"CASC_JENKINS_CONFIG=${jhome}/casc.yaml\""
+      echo "Environment=\"SECRETS=${csec}\""
+    fi
+  } > /etc/systemd/system/jenkins.service.d/override.conf
 
   if dpkg -s jenkins >/dev/null 2>&1; then
-    log "Jenkins already installed"
+    log "Jenkins already installed: $(dpkg-query -W -f='${Version}' jenkins)"
   else
     apt_get install fontconfig openjdk-21-jre
     install -m 0755 -d /etc/apt/keyrings
@@ -106,26 +155,81 @@ CONF
     apt_get install jenkins
   fi
 
+  # 2. Tools the pipeline calls
+  install_awscli
+  install_trivy
+
+  # 3. Plugins from dev/jenkins/plugins.txt (Jenkins must be stopped while they are installed)
+  systemctl stop jenkins 2>/dev/null || true
+  local jpm="/opt/jenkins-plugin-manager-${JENKINS_PLUGIN_MANAGER_VERSION}.jar"
+  if [ ! -f "$jpm" ]; then
+    curl -fsSL -o "$jpm" \
+      "https://github.com/jenkinsci/plugin-installation-manager-tool/releases/download/${JENKINS_PLUGIN_MANAGER_VERSION}/jenkins-plugin-manager-${JENKINS_PLUGIN_MANAGER_VERSION}.jar"
+  fi
+  tr -d '\r' < "$REPO_DIR/dev/jenkins/plugins.txt" > /tmp/fitops-plugins.txt
+  install -d -o jenkins -g jenkins "$jhome/plugins"
+  java -jar "$jpm" --war /usr/share/java/jenkins.war \
+    --plugin-download-directory "$jhome/plugins" \
+    --plugin-file /tmp/fitops-plugins.txt
+  chown -R jenkins:jenkins "$jhome/plugins"
+  log "plugins installed: $(find "$jhome/plugins" -maxdepth 1 -name '*.jpi' | wc -l) (with their dependencies)"
+
+  # 4. Configuration as code and its secrets (files only the jenkins user can read)
+  if [ "$have_secrets" = yes ]; then
+    tr -d '\r' < "$REPO_DIR/dev/jenkins/casc.yaml" > "$jhome/casc.yaml"
+    chown jenkins:jenkins "$jhome/casc.yaml"
+    install -d -m 700 -o jenkins -g jenkins "$csec"
+    local line k
+    while IFS= read -r line; do
+      [[ -z "${line// }" || "$line" =~ ^[[:space:]]*# ]] && continue
+      k=${line%%=*}
+      printf '%s' "${line#*=}" > "$csec/$k"                  # everything after the first "="
+    done < <(tr -d '\r' < "$src/jenkins.env")
+    tr -d '\r' < "$src/jenkins-deploy-key" > "$csec/github-deploy-key"
+    chown -R jenkins:jenkins "$csec"
+    chmod 600 "$csec"/*
+    log "JCasC on: $jhome/casc.yaml, secrets: $(find "$csec" -type f -printf '%f ' )"
+  else
+    warn "dev/.secrets/jenkins.env or dev/.secrets/jenkins-deploy-key missing: Jenkins starts WITHOUT the FitOps config."
+    warn "Create them (see dev/jenkins/jenkins.env.example), then run: sudo bash $REPO_DIR/dev/setup-dev.sh --step jenkins"
+  fi
+
+  # 5. Trust github.com for the jenkins user, only if the key matches GitHub's published fingerprint
+  install -d -m 700 -o jenkins -g jenkins "$jhome/.ssh"
+  if ! grep -q '^github.com ssh-ed25519' "$jhome/.ssh/known_hosts" 2>/dev/null; then
+    local hk; hk=$(ssh-keyscan -t ed25519 github.com 2>/dev/null)
+    if ssh-keygen -lf <(echo "$hk") | grep -qF 'SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU'; then
+      echo "$hk" >> "$jhome/.ssh/known_hosts"
+      log "github.com host key added for jenkins (fingerprint checked)"
+    else
+      warn "github.com host key did not match GitHub's published fingerprint: NOT trusted"
+    fi
+  fi
+  chown -R jenkins:jenkins "$jhome/.ssh"
+  chmod 600 "$jhome/.ssh/known_hosts" 2>/dev/null || true
+
+  # 6. Docker for builds, then start and wait
   getent group docker >/dev/null && usermod -aG docker jenkins
   systemctl daemon-reload
   systemctl enable jenkins
   systemctl restart jenkins
 
-  log "waiting for Jenkins on port $JENKINS_PORT (up to 3 minutes)"
+  log "waiting for Jenkins on port $JENKINS_PORT (up to 5 minutes)"
   local code=000
-  for _ in $(seq 1 36); do
+  for _ in $(seq 1 60); do
     code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${JENKINS_PORT}/login" || true)
-    [[ "$code" =~ ^(200|403)$ ]] && break
+    [ "$code" = 200 ] && break
     sleep 5
   done
-  if [[ "$code" =~ ^(200|403)$ ]]; then
-    log "Jenkins is up: http://${NODE_IP}:${JENKINS_PORT}"
-    if [ -f /var/lib/jenkins/secrets/initialAdminPassword ]; then
-      log "First login password: sudo cat /var/lib/jenkins/secrets/initialAdminPassword"
-    fi
+  if [ "$code" = 200 ]; then
+    log "Jenkins is up: http://${NODE_IP}:${JENKINS_PORT}  (user admin, password in dev/.secrets/jenkins.env)"
   else
-    warn "Jenkins did not answer yet (HTTP $code). Check: sudo journalctl -u jenkins -n 50"
+    warn "Jenkins did not answer yet (HTTP $code). Check: sudo journalctl -u jenkins -n 80"
   fi
+
+  # 7. Download Trivy's vulnerability database now, so the first build does not wait for it
+  sudo -u jenkins trivy image --download-db-only --no-progress --cache-dir "$jhome/.cache/trivy" \
+    || warn "Trivy DB download failed (the first build will try again)"
 }
 
 step_secrets() {
@@ -202,8 +306,17 @@ check() {
   command -v helm >/dev/null && row "$ok" helm "$(helm version --short)" || row "$no" helm "not installed"
   command -v java >/dev/null && row "$ok" java "$(java -version 2>&1 | head -1)" || row "$no" java "not installed"
   if systemctl is-active --quiet jenkins; then
-    row "$ok" jenkins "active, http://${NODE_IP}:${JENKINS_PORT} (HTTP $(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${JENKINS_PORT}/login"))"
-  else row "$no" jenkins "not running"; fi
+    jcode=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${JENKINS_PORT}/login")
+    if [ "$jcode" = 200 ]; then row "$ok" jenkins "active, http://${NODE_IP}:${JENKINS_PORT} (HTTP 200)"
+    else row "${wait:-WAIT}" jenkins "active, HTTP $jcode (still starting?)"; fi
+  else row "${bad:-FAIL}" jenkins "not running"; fi
+  if grep -q CASC_JENKINS_CONFIG /etc/systemd/system/jenkins.service.d/override.conf 2>/dev/null; then
+    row "$ok" jcasc "on, $(find /var/lib/jenkins/plugins -maxdepth 1 -name '*.jpi' | wc -l) plugins"
+  else row "$no" jcasc "off (dev/.secrets/jenkins.env or jenkins-deploy-key missing)"; fi
+  if command -v trivy >/dev/null; then row "$ok" trivy "$(trivy --version 2>/dev/null | head -1)"
+  else row "$no" trivy "not installed"; fi
+  if command -v aws >/dev/null; then row "$ok" aws-cli "$(aws --version 2>&1 | cut -d' ' -f1)"
+  else row "$no" aws-cli "not installed"; fi
   kubectl -n fitops-dev get secret fitops-secrets >/dev/null 2>&1 && row "$ok" secrets "fitops-dev/fitops-secrets present" || row "$no" secrets "fitops-dev/fitops-secrets missing"
   row "    " ports "$(ss -tlnH | awk '{print $4}' | grep -Eo ':(80|443|6443|'"${JENKINS_PORT}"')$' | sort -u | tr '\n' ' ')"
   row "    " memory "$(free -h | awk '/Mem:/{print "used "$3" of "$2}')"
