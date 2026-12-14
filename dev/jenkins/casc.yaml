@@ -1,0 +1,98 @@
+# Jenkins configuration as code (JCasC) for the FitOps DEV VM (#660665).
+#
+# setup-dev.sh --step jenkins copies this file to /var/lib/jenkins/casc.yaml, and Jenkins
+# applies it at every start. A change made by hand in the web UI is lost at the next restart:
+# change this file instead, then run the step again.
+#
+# ${NAME} values are read from files in /var/lib/jenkins/casc-secrets/ (made from dev/.secrets/,
+# readable only by the jenkins user). No secret is written in this file or in Git.
+
+jenkins:
+  systemMessage: "FitOps CI on the DEV VM. Configured by code (dev/jenkins/casc.yaml): changes made here are lost at restart."
+  numExecutors: 1          # one build at a time: the VM also runs k3s and FitOps (8 GB)
+  mode: NORMAL
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "admin"
+          name: "FitOps admin"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+security:
+  gitHostKeyVerificationConfiguration:
+    # trust github.com only through /var/lib/jenkins/.ssh/known_hosts,
+    # which setup-dev.sh fills after checking GitHub's published fingerprint
+    sshHostKeyVerificationStrategy: "knownHostsFileVerificationStrategy"
+
+unclassified:
+  location:
+    url: "http://192.168.56.10:8081/"
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          # Jenkins reads the private repo with its own read-only deploy key
+          - basicSSHUserPrivateKey:
+              scope: GLOBAL
+              id: "github-deploy-key"
+              username: "git"
+              description: "Read-only deploy key for Rashedul023/fitops"
+              privateKeySource:
+                directEntry:
+                  privateKey: "${readFile:/var/lib/jenkins/casc-secrets/github-deploy-key}"
+          # AWS key that can only assume trainee-30251-fitops-role-ci (DR-23)
+          - usernamePassword:
+              scope: GLOBAL
+              id: "aws-ci-user"
+              description: "IAM user trainee-30251-fitops-user-ci: can only assume role-ci"
+              username: "${AWS_CI_ACCESS_KEY_ID}"
+              usernameSecret: true        # mask the key ID in logs too
+              password: "${AWS_CI_SECRET_ACCESS_KEY}"
+
+jobs:
+  # One pipeline job per branch, from the Jenkinsfile in the repo.
+  # Branch filter: main and branches of Week 3 tasks or later (RM-660665 and up), so the
+  # older branches (kept, never deleted) are not all built at once.
+  - script: |
+      multibranchPipelineJob('fitops') {
+        displayName('FitOps CI')
+        description('Tests, builds and scans every changed image; main also pushes to ECR. Defined in dev/jenkins/casc.yaml.')
+        branchSources {
+          branchSource {
+            source {
+              git {
+                id('fitops-repo')
+                remote('git@github.com:Rashedul023/fitops.git')
+                credentialsId('github-deploy-key')
+                traits {
+                  gitBranchDiscovery()
+                  headRegexFilter {
+                    regex('main|feature/RM-66(06[6-9][0-9]|0[7-9][0-9][0-9]|[1-9][0-9][0-9][0-9])-.+')
+                  }
+                }
+              }
+            }
+          }
+        }
+        factory {
+          workflowBranchProjectFactory {
+            scriptPath('Jenkinsfile')
+          }
+        }
+        triggers {
+          // the VM cannot receive GitHub webhooks, so Jenkins checks GitHub every 5 minutes
+          periodicFolderTrigger {
+            interval('5m')
+          }
+        }
+        orphanedItemStrategy {
+          discardOldItems {
+            numToKeep(10)
+          }
+        }
+      }

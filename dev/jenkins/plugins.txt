@@ -1,0 +1,24 @@
+# Jenkins plugins for FitOps CI (#660665).
+# Installed by: sudo bash /vagrant/dev/setup-dev.sh --step jenkins
+# A name without a version = the newest version that works with the installed Jenkins.
+# The versions actually installed are printed in /var/log/fitops-setup.log.
+# To pin one: name:version  (for example  git:5.7.0)
+
+# configuration as code: Jenkins settings, credentials and the job come from dev/jenkins/casc.yaml
+configuration-as-code
+job-dsl
+
+# pipelines from a Jenkinsfile, one job per branch
+workflow-aggregator
+workflow-multibranch
+
+# read the private repo with a read-only deploy key
+git
+ssh-credentials
+
+# give credentials to a step without printing them (masked in the log)
+credentials-binding
+
+# readable build pages and logs (for the evidence screenshots)
+pipeline-stage-view
+timestamper
