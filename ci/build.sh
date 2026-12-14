@@ -9,7 +9,7 @@ source ci/lib.sh
 for img in "$@"; do
   ctx=$(context_of "$img")
   echo "== build $img -> $LOCAL_REPO/$img:$TAG"
-  # --pull: always start from the newest base image (its latest security fixes)
-  docker build --pull --build-arg APP_VERSION="$TAG" -t "$LOCAL_REPO/$img:$TAG" "$ctx"
+  # --pull --no-cache: newest base AND a fresh apt/apk upgrade (a cached upgrade step missed a glibc fix)
+  docker build --pull --no-cache --build-arg APP_VERSION="$TAG" -t "$LOCAL_REPO/$img:$TAG" "$ctx"
 done
 docker images --filter "reference=$LOCAL_REPO/*:$TAG" --format 'table {{.Repository}}:{{.Tag}}\t{{.ID}}\t{{.Size}}'

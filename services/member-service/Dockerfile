@@ -21,7 +21,7 @@ WORKDIR /app
 # Dependencies first: this layer is reused until requirements.txt changes
 COPY requirements.txt .
 RUN pip install --upgrade pip \
- && pip install -r requirements.txt
+ && pip install -r requirements.txt && pip uninstall -y pip
 
 # Application code only (tests, .env and the virtual environment are in .dockerignore)
 COPY app ./app
