@@ -40,6 +40,13 @@ server {
     location /api/classes/       { proxy_pass ${CLASS_SERVICE_URL}; }
     location /api/notifications/ { proxy_pass ${NOTIFICATION_SERVICE_URL}; }
 
+    # Release checks (DR-25): each service's /version (service name + git SHA) through the public URL.
+    # Exact matches, so nothing else of the services' internal paths becomes reachable.
+    location = /api/version/member       { proxy_pass ${MEMBER_SERVICE_URL}/version; }
+    location = /api/version/membership   { proxy_pass ${MEMBERSHIP_SERVICE_URL}/version; }
+    location = /api/version/class        { proxy_pass ${CLASS_SERVICE_URL}/version; }
+    location = /api/version/notification { proxy_pass ${NOTIFICATION_SERVICE_URL}/version; }
+
     # Any other /api path does not exist
     location /api/ {
         default_type application/json;

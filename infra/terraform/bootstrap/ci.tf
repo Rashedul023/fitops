@@ -69,7 +69,7 @@ data "aws_iam_policy_document" "ci_trust" {
 
 resource "aws_iam_role" "ci" {
   name                 = "${local.prefix}-role-ci"
-  description          = "Jenkins builds: ECR login and push to trainee-30251-fitops repositories only"
+  description          = "Jenkins: ECR push/pull to trainee-30251-fitops repositories, find the PROD IP"
   assume_role_policy   = data.aws_iam_policy_document.ci_trust.json
   permissions_boundary = local.ci_boundary_arn
   max_session_duration = 3600 # 1 hour, longer than any build
@@ -84,6 +84,11 @@ data "aws_iam_policy_document" "ci" {
     sid       = "EcrLogin"
     actions   = ["ecr:GetAuthorizationToken"]
     resources = ["*"] # this action has no resource ARN
+  }
+  statement {
+    sid       = "FindProdServer"
+    actions   = ["ec2:DescribeInstances"]
+    resources = ["*"] # Describe actions have no resource ARN; read-only (verify-prod.sh finds the PROD IP)
   }
   statement {
     sid = "EcrPushOwnRepos"

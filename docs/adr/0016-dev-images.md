@@ -1,6 +1,6 @@
 # DR-16 · DEV images built inside the VM until Jenkins
 
-**Status:** Accepted · Tue 8 Dec 2026 · To be replaced in Week 3 (Jenkins + ECR digests)
+**Status:** Replaced by DR-25 (Tue 15 Dec 2026): DEV now pulls the same ECR images as PROD
 
 **Problem.** FitOps must run in DEV on Day 6, but Jenkins does not build and publish images until Week 3, and the DEV VM has no AWS credentials to pull from ECR.
 

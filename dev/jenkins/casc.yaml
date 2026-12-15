@@ -45,6 +45,15 @@ credentials:
               privateKeySource:
                 directEntry:
                   privateKey: "${readFile:/var/lib/jenkins/casc-secrets/github-deploy-key}"
+          # WRITE deploy key: used ONLY by ci/promote.sh to commit digest pins to the overlays (DR-25)
+          - basicSSHUserPrivateKey:
+              scope: GLOBAL
+              id: "github-promote-key"
+              username: "git"
+              description: "Write deploy key for Rashedul023/fitops: promotion commits only (ci/promote.sh)"
+              privateKeySource:
+                directEntry:
+                  privateKey: "${readFile:/var/lib/jenkins/casc-secrets/github-promote-key}"
           # AWS key that can only assume trainee-30251-fitops-role-ci (DR-23)
           - usernamePassword:
               scope: GLOBAL

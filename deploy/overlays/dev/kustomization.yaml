@@ -1,25 +1,36 @@
-# DEV: the same FitOps as PROD, smaller.
-# 1 replica each, smaller database disk, images built inside the VM (dev/load-images.sh, tag "dev").
-# From Week 3 Jenkins pins DEV to image digests from ECR.
+# DEV: the SAME images as PROD (DR-25). Jenkins builds each image once, pushes it to ECR, and
+# ci/promote.sh pins this file to the pushed digests (a commit by "FitOps CI"); Flux deploys it.
+# The pull Secret "ecr-pull" is kept fresh in the VM by the timer fitops-dev-ecr-secret.
+# (Until 15 Dec DEV used images built inside the VM: DR-16, replaced by DR-25.)
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: fitops-dev
 resources:
   - ../../base
 images:
-  - { name: fitops/member-service,       newTag: dev }
-  - { name: fitops/membership-service,   newTag: dev }
-  - { name: fitops/class-service,        newTag: dev }
-  - { name: fitops/notification-service, newTag: dev }
-  - { name: fitops/frontend,             newTag: dev }
+  - name: fitops/member-service
+    newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-member-service
+    digest: sha256:ee5a370171fe4f2c0dd892e9753a9b3a40437726bc4ad2ee8d251d6b3e1bc4d9
+  - name: fitops/membership-service
+    newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-membership-service
+    digest: sha256:26540e0a9ecf0af12e8bd981458af77a37efe01d6ac593a15d41ea9c99e07d64
+  - name: fitops/class-service
+    newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-class-service
+    digest: sha256:64f1ba4520dbc9101c539b2bad572e1d736caa87b9ab6dcb32cdcd6a5ddee3bd
+  - name: fitops/notification-service
+    newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-notification-service
+    digest: sha256:223fc98bee71ca10f3d2ba0fbacdc7ee88a34b9b908aad82ad0e7b3119fcb08c
+  - name: fitops/frontend
+    newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-frontend
+    digest: sha256:a172411dd02ce7cf30ee6d0f03488040b6c8cd9b1dc0a8f4fd8db0908e4ce610
 patches:
-  # images exist only inside k3s (imported by dev/load-images.sh), never pulled from a registry
+  # login for the private ECR registry (same as PROD; the Secret is made in the VM, never in Git)
   - target: { kind: Deployment }
     patch: |-
       - op: add
-        path: /spec/template/spec/containers/0/imagePullPolicy
-        value: Never
-  # a smaller database disk is enough for DEV
+        path: /spec/template/spec/imagePullSecrets
+        value: [{ name: ecr-pull }]
+  # smaller database disk in the VM
   - target: { kind: StatefulSet, name: postgres }
     patch: |-
       - op: replace

@@ -13,6 +13,12 @@ if [ -n "${SERVICES:-}" ]; then
   echo "$SERVICES"; exit 0
 fi
 
+# Jenkins' own promotion commits (ci/promote.sh) only change overlay digests: nothing to build
+if [ "$(git log -1 --format=%an)" = "FitOps CI" ]; then
+  echo "promotion commit made by Jenkins: nothing to build" >&2
+  echo ""; exit 0
+fi
+
 if [ "${BRANCH_NAME:-}" = main ]; then
   base="${GIT_PREVIOUS_SUCCESSFUL_COMMIT:-}"
   echo "main: comparing with the last successful build (${base:-none})" >&2
