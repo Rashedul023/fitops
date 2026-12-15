@@ -11,6 +11,7 @@ resources:
   - secret-store.yaml
   - external-secret.yaml
   - generator-cronjob.yaml
+  - hpa.yaml                       # class-service 2-4 pods on CPU (#660670)
 # ECR names follow the AWS guideline: trainee-30251-fitops-ecr-<service>.
 # scripts/push-images.sh replaces each "newTag"/"digest" line with the pushed image's digest.
 images:
@@ -35,7 +36,6 @@ images:
 replicas:
   - { name: member-service,       count: 2 }
   - { name: membership-service,   count: 2 }
-  - { name: class-service,        count: 2 }
   - { name: notification-service, count: 2 }
   - { name: frontend,             count: 2 }
 patches:
@@ -47,3 +47,8 @@ patches:
       - op: add
         path: /spec/template/spec/imagePullSecrets
         value: [{ name: ecr-pull }]
+  # the HPA owns class-service's pod count: no fixed replicas from Git (#660670)
+  - target: { kind: Deployment, name: class-service }
+    patch: |-
+      - op: remove
+        path: /spec/replicas

@@ -1,0 +1,25 @@
+# class-service scales between 2 and 4 pods on CPU (#660670).
+# CPU target 70% of the request (50m) = about 35m per pod on average. metrics-server comes with k3s.
+# The Deployment's replica count is owned by this HPA: the PROD overlay removes spec.replicas
+# for class-service, so Flux does not set it back to 2 every 5 minutes.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: class-service
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: class-service
+  minReplicas: 2                  # same as before: zero-downtime releases need 2
+  maxReplicas: 4                  # 4 x 192Mi limit still fits the 4 GB server
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120   # wait 2 min of low load before removing pods
