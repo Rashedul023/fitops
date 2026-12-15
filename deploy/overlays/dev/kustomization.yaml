@@ -10,19 +10,19 @@ resources:
 images:
   - name: fitops/member-service
     newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-member-service
-    digest: sha256:ee5a370171fe4f2c0dd892e9753a9b3a40437726bc4ad2ee8d251d6b3e1bc4d9
+    digest: sha256:2fedea22b0749cf8e74b8a95c0ed1721fbe5c99ed775254a831db47aafce2d40
   - name: fitops/membership-service
     newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-membership-service
-    digest: sha256:26540e0a9ecf0af12e8bd981458af77a37efe01d6ac593a15d41ea9c99e07d64
+    digest: sha256:54a059c9b20cfd9ccd68e5c94a4c40abe8e4ec2d0caf34dfb56e9006bc5aa98e
   - name: fitops/class-service
     newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-class-service
-    digest: sha256:64f1ba4520dbc9101c539b2bad572e1d736caa87b9ab6dcb32cdcd6a5ddee3bd
+    digest: sha256:bb7afa1fe29c662792f4701c55ec05b3c3ae9be75d6cd76aa60e15ba0f043c64
   - name: fitops/notification-service
     newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-notification-service
-    digest: sha256:223fc98bee71ca10f3d2ba0fbacdc7ee88a34b9b908aad82ad0e7b3119fcb08c
+    digest: sha256:31d0777a218479285cede94d7a5a98b9e395ffa7bb9889f69952d8e61da31c50
   - name: fitops/frontend
     newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-frontend
-    digest: sha256:a172411dd02ce7cf30ee6d0f03488040b6c8cd9b1dc0a8f4fd8db0908e4ce610
+    digest: sha256:1ede425d4c8e382d9e9f0143dd5619b14077dc8a4ea9d298ea4f31d7e97c5861
 patches:
   # login for the private ECR registry (same as PROD; the Secret is made in the VM, never in Git)
   - target: { kind: Deployment }
