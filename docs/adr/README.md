@@ -19,7 +19,7 @@ One file per decision: problem, options, decision, why, consequences. New record
 | [DR-13](0013-monitoring-placement.md) | Monitoring inside PROD, plus CloudWatch and a probe | Accepted |
 | [DR-14](0014-terraform-state.md) | Terraform: two stacks, S3 state with native locking | Accepted |
 | [DR-15](0015-network-public-ip.md) | Network without NAT gateway or Elastic IP | Accepted |
-| [DR-16](0016-dev-images.md) | DEV images built inside the VM until Jenkins (Week 3) | Accepted |
+| [DR-16](0016-dev-images.md) | DEV images built inside the VM until Jenkins (Week 3) | Replaced by DR-25 |
 | [DR-17](0017-prod-secrets.md) | PROD secrets in Parameter Store, synced by External Secrets | Accepted |
 | [DR-18](0018-admin-access-ssm.md) | Admin access to PROD through SSM Session Manager | Accepted |
 | [DR-19](0019-pod-iam.md) | AWS access for pods through the node role (IMDSv2), for now | Accepted |
@@ -28,3 +28,4 @@ One file per decision: problem, options, decision, why, consequences. New record
 | [DR-22](0022-rebuild-without-database.md) | A full PROD rebuild comes back without the database (until Week 4) | Accepted |
 | [DR-23](0023-ci-aws-access.md) | Jenkins reaches AWS through a CI user that can only assume role-ci | Accepted |
 | [DR-24](0024-trivy-gate.md) | Trivy gate: block HIGH/CRITICAL findings that have a fix | Accepted |
+| [DR-25](0025-release-by-digest-through-git.md) | Releases: one image, pinned by digest in Git, DEV then PROD after approval | Accepted |

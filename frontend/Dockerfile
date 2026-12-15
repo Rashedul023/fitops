@@ -7,7 +7,10 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY index.html vite.config.js ./
 COPY src ./src
-RUN npm run build
+# The pipeline passes the git SHA; /version.json shows which commit the frontend was built from
+ARG APP_VERSION=dev
+RUN npm run build \
+ && printf '{"service":"frontend","version":"%s"}\n' "$APP_VERSION" > dist/version.json
 
 # ---- runtime stage: nginx serves the files and routes /api to the services ----
 # Official nginx image that runs as a non-root user (UID 101) and listens on port 8080

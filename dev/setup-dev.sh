@@ -118,6 +118,46 @@ install_trivy() {
   rm -rf "$tmp"
 }
 
+# DEV pulls the SAME images from ECR as PROD (DR-25): the Secret "ecr-pull" in fitops-dev is
+# refreshed by a systemd timer (2 min after boot, then every 6 h), using the CI user -> role-ci.
+install_dev_ecr_pull() {
+  local env_src="$REPO_DIR/dev/.secrets/jenkins.env"
+  if [ ! -f "$env_src" ]; then
+    warn "dev/.secrets/jenkins.env missing: DEV cannot pull images from ECR yet"
+    return 0
+  fi
+  install -d -m 700 /etc/fitops
+  grep -E '^AWS_CI_(ACCESS_KEY_ID|SECRET_ACCESS_KEY)=' "$env_src" | tr -d '\r' > /etc/fitops/ci-aws.env
+  chmod 600 /etc/fitops/ci-aws.env
+  tr -d '\r' < "$REPO_DIR/dev/ecr-pull-secret.sh" > /usr/local/bin/fitops-dev-ecr-secret
+  chmod 755 /usr/local/bin/fitops-dev-ecr-secret
+  cat > /etc/systemd/system/fitops-dev-ecr-secret.service <<'UNIT'
+[Unit]
+Description=FitOps DEV: refresh the ECR pull Secret
+After=k3s.service network-online.target
+Wants=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/fitops-dev-ecr-secret
+UNIT
+  cat > /etc/systemd/system/fitops-dev-ecr-secret.timer <<'UNIT'
+[Unit]
+Description=FitOps DEV: refresh the ECR pull Secret every 6 h
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=6h
+[Install]
+WantedBy=timers.target
+UNIT
+  systemctl daemon-reload
+  systemctl enable --now fitops-dev-ecr-secret.timer >/dev/null 2>&1
+  if systemctl start fitops-dev-ecr-secret.service; then
+    log "ecr-pull Secret ready in fitops-dev (refreshed every 6 h)"
+  else
+    warn "ecr-pull refresh failed: sudo journalctl -u fitops-dev-ecr-secret -n 30"
+  fi
+}
+
 step_jenkins() {
   local jhome=/var/lib/jenkins
   local src="$REPO_DIR/dev/.secrets"
@@ -128,7 +168,7 @@ step_jenkins() {
   # shellcheck disable=SC1090
   source <(tr -d '\r' < "$REPO_DIR/dev/jenkins/ci-versions.env")
   set +a
-  if [ -f "$src/jenkins.env" ] && [ -f "$src/jenkins-deploy-key" ]; then have_secrets=yes; fi
+  if [ -f "$src/jenkins.env" ] && [ -f "$src/jenkins-deploy-key" ] && [ -f "$src/jenkins-deploy-key-rw" ]; then have_secrets=yes; fi
 
   # 1. Jenkins (as on Day 5). The service settings are a systemd drop-in, so a package
   #    upgrade never overwrites them. JCasC is switched on only when its secrets exist.
@@ -186,11 +226,12 @@ step_jenkins() {
       printf '%s' "${line#*=}" > "$csec/$k"                  # everything after the first "="
     done < <(tr -d '\r' < "$src/jenkins.env")
     tr -d '\r' < "$src/jenkins-deploy-key" > "$csec/github-deploy-key"
+    tr -d '\r' < "$src/jenkins-deploy-key-rw" > "$csec/github-promote-key"   # write key: promotions only (DR-25)
     chown -R jenkins:jenkins "$csec"
     chmod 600 "$csec"/*
     log "JCasC on: $jhome/casc.yaml, secrets: $(find "$csec" -type f -printf '%f ' )"
   else
-    warn "dev/.secrets/jenkins.env or dev/.secrets/jenkins-deploy-key missing: Jenkins starts WITHOUT the FitOps config."
+    warn "dev/.secrets/jenkins.env, jenkins-deploy-key or jenkins-deploy-key-rw missing: Jenkins starts WITHOUT the FitOps config."
     warn "Create them (see dev/jenkins/jenkins.env.example), then run: sudo bash $REPO_DIR/dev/setup-dev.sh --step jenkins"
   fi
 
@@ -230,6 +271,9 @@ step_jenkins() {
   # 7. Download Trivy's vulnerability database now, so the first build does not wait for it
   sudo -u jenkins trivy image --download-db-only --no-progress --cache-dir "$jhome/.cache/trivy" \
     || warn "Trivy DB download failed (the first build will try again)"
+
+  # 8. DEV pulls the same images from ECR as PROD (DR-25)
+  install_dev_ecr_pull
 }
 
 step_secrets() {
@@ -317,6 +361,9 @@ check() {
   else row "$no" trivy "not installed"; fi
   if command -v aws >/dev/null; then row "$ok" aws-cli "$(aws --version 2>&1 | cut -d' ' -f1)"
   else row "$no" aws-cli "not installed"; fi
+  if kubectl -n fitops-dev get secret ecr-pull >/dev/null 2>&1; then
+    row "$ok" ecr-pull "fitops-dev/ecr-pull present, timer $(systemctl is-active fitops-dev-ecr-secret.timer)"
+  else row "$no" ecr-pull "fitops-dev/ecr-pull missing (DEV cannot pull from ECR)"; fi
   kubectl -n fitops-dev get secret fitops-secrets >/dev/null 2>&1 && row "$ok" secrets "fitops-dev/fitops-secrets present" || row "$no" secrets "fitops-dev/fitops-secrets missing"
   row "    " ports "$(ss -tlnH | awk '{print $4}' | grep -Eo ':(80|443|6443|'"${JENKINS_PORT}"')$' | sort -u | tr '\n' ' ')"
   row "    " memory "$(free -h | awk '/Mem:/{print "used "$3" of "$2}')"
