@@ -1,0 +1,8 @@
+# Step 2 of monitoring (Flux Kustomization "monitoring-config"): what Prometheus scrapes.
+# The dashboards (#660673) are added here as "- dashboards".
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - data-exporters.yaml
+  - service-monitors.yaml
+  - traefik-podmonitor.yaml

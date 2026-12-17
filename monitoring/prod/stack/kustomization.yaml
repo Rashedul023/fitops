@@ -1,0 +1,7 @@
+# Step 1 of monitoring (Flux Kustomization "monitoring"): the stack itself.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - grafana-admin-secret.yaml
+  - kube-prometheus-stack.yaml

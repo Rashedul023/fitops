@@ -1,0 +1,105 @@
+# Exporters for PostgreSQL and Redis (#660672). They run in fitops-prod, next to the databases,
+# and follow the namespace's "restricted" Pod Security rules (non-root, read-only, no extra rights).
+# Each one answers GET /metrics on its "metrics" port; fitops-data (service-monitors.yaml) scrapes them.
+
+# ---------- PostgreSQL: postgres_exporter ----------
+# Logs in as "postgres" with POSTGRES_PASSWORD from fitops-secrets (already built from Parameter
+# Store). Read-only queries on pg_stat_* only. A dedicated pg_monitor user is a Week 4 hardening item.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres-exporter
+  namespace: fitops-prod
+  labels: { app: postgres-exporter, app.kubernetes.io/part-of: fitops }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: postgres-exporter }
+  template:
+    metadata:
+      labels: { app: postgres-exporter, app.kubernetes.io/part-of: fitops }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: exporter
+          image: quay.io/prometheuscommunity/postgres-exporter:v0.19.1
+          ports: [{ name: metrics, containerPort: 9187 }]
+          env:
+            - { name: DATA_SOURCE_URI, value: "postgres:5432/postgres?sslmode=disable" }
+            - { name: DATA_SOURCE_USER, value: postgres }
+            - name: DATA_SOURCE_PASS
+              valueFrom: { secretKeyRef: { name: fitops-secrets, key: POSTGRES_PASSWORD } }
+          readinessProbe:
+            httpGet: { path: /, port: metrics }     # landing page: does not log in to the database
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            requests: { cpu: 10m, memory: 24Mi }
+            limits: { memory: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-exporter
+  namespace: fitops-prod
+  labels: { app: postgres-exporter, app.kubernetes.io/part-of: fitops }
+spec:
+  selector: { app: postgres-exporter }
+  ports: [{ name: metrics, port: 9187, targetPort: metrics }]
+---
+# ---------- Redis: redis_exporter ----------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis-exporter
+  namespace: fitops-prod
+  labels: { app: redis-exporter, app.kubernetes.io/part-of: fitops }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: redis-exporter }
+  template:
+    metadata:
+      labels: { app: redis-exporter, app.kubernetes.io/part-of: fitops }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: exporter
+          image: oliver006/redis_exporter:v1.89.0
+          ports: [{ name: metrics, containerPort: 9121 }]
+          env:
+            - { name: REDIS_ADDR, value: "redis://redis:6379" }
+          readinessProbe:
+            httpGet: { path: /health, port: metrics }
+            periodSeconds: 30
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 48Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-exporter
+  namespace: fitops-prod
+  labels: { app: redis-exporter, app.kubernetes.io/part-of: fitops }
+spec:
+  selector: { app: redis-exporter }
+  ports: [{ name: metrics, port: 9121, targetPort: metrics }]

@@ -1,0 +1,131 @@
+# kube-prometheus-stack (#660672): Prometheus Operator, Prometheus, Alertmanager, Grafana,
+# kube-state-metrics and node-exporter, installed by Flux from the official Helm chart.
+# Sized for the single 4 GB PROD server (DR-26). UIs are NodePorts that the security group
+# does NOT open: they are reached only through SSM port forwarding (scripts/prod-ui.sh).
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: prometheus-community
+  namespace: flux-system
+spec:
+  interval: 24h
+  url: https://prometheus-community.github.io/helm-charts
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kube-prometheus-stack
+  namespace: monitoring
+spec:
+  interval: 1h
+  timeout: 15m
+  chart:
+    spec:
+      chart: kube-prometheus-stack
+      version: ">=96.0.0 <97.0.0"       # a new major needs a manual review (CRD and value changes)
+      sourceRef:
+        kind: HelmRepository
+        name: prometheus-community
+        namespace: flux-system
+  install:
+    crds: CreateReplace
+    remediation: { retries: 3 }
+  upgrade:
+    crds: CreateReplace                  # Helm alone never updates CRDs; Flux does it here
+    remediation: { retries: 3 }
+  values:
+    # ---------- k3s: these run inside the k3s binary and are not scrapeable as pods ----------
+    kubeControllerManager: { enabled: false }
+    kubeScheduler: { enabled: false }
+    kubeProxy: { enabled: false }
+    kubeEtcd: { enabled: false }        # k3s single server uses SQLite (kine), not etcd
+    defaultRules:
+      rules:
+        etcd: false
+        kubeControllerManager: false
+        kubeProxy: false
+        kubeSchedulerAlerting: false
+        kubeSchedulerRecording: false
+        windows: false
+
+    # ---------- Prometheus ----------
+    prometheus:
+      service:
+        type: NodePort
+        nodePort: 30090
+      prometheusSpec:
+        scrapeInterval: 30s
+        evaluationInterval: 30s
+        retention: 3d                   # task: 3-day retention
+        retentionSize: 3GB              # and never more than 3 GB of the 30 GB disk
+        # pick up every ServiceMonitor / PodMonitor / rule in the cluster, not only ones with
+        # the chart's "release" label (one team, one cluster)
+        serviceMonitorSelectorNilUsesHelmValues: false
+        podMonitorSelectorNilUsesHelmValues: false
+        ruleSelectorNilUsesHelmValues: false
+        probeSelectorNilUsesHelmValues: false
+        scrapeConfigSelectorNilUsesHelmValues: false
+        resources:
+          requests: { cpu: 100m, memory: 384Mi }
+          limits: { memory: 1Gi }
+        storageSpec:
+          volumeClaimTemplate:
+            spec:
+              storageClassName: local-path
+              accessModes: [ReadWriteOnce]
+              resources: { requests: { storage: 4Gi } }
+
+    # ---------- Alertmanager (receivers come in the next task) ----------
+    alertmanager:
+      service:
+        type: NodePort
+        nodePort: 30903
+      alertmanagerSpec:
+        retention: 72h
+        resources:
+          requests: { cpu: 10m, memory: 32Mi }
+          limits: { memory: 96Mi }
+
+    # ---------- Grafana ----------
+    grafana:
+      admin:
+        existingSecret: grafana-admin   # from Parameter Store (grafana-admin-secret.yaml)
+        userKey: admin-user
+        passwordKey: admin-password
+      service:
+        type: NodePort
+        nodePort: 30300
+      persistence: { enabled: false }   # dashboards and the data source come from Git; nothing to keep
+      testFramework: { enabled: false }
+      defaultDashboardsTimezone: browser
+      grafana.ini:
+        analytics: { check_for_updates: false, reporting_enabled: false }
+        security: { disable_gravatar: true }
+        users: { allow_sign_up: false }
+      sidecar:
+        dashboards:
+          # dashboards = ConfigMaps labelled grafana_dashboard: "1" (#660673, from Git)
+          folderAnnotation: grafana_folder
+          provider:
+            foldersFromFilesStructure: true
+            allowUiUpdates: false       # Git is the source; UI edits are not saved
+        resources:
+          requests: { cpu: 10m, memory: 64Mi }
+          limits: { memory: 160Mi }
+      resources:
+        requests: { cpu: 50m, memory: 128Mi }
+        limits: { memory: 384Mi }
+
+    # ---------- small exporters and the operator ----------
+    prometheusOperator:
+      resources:
+        requests: { cpu: 20m, memory: 48Mi }
+        limits: { memory: 128Mi }
+    kube-state-metrics:
+      resources:
+        requests: { cpu: 10m, memory: 32Mi }
+        limits: { memory: 96Mi }
+    prometheus-node-exporter:
+      resources:
+        requests: { cpu: 10m, memory: 24Mi }
+        limits: { memory: 64Mi }

@@ -1,0 +1,19 @@
+# Traefik = the k3s ingress (port 80): every request from users passes through it.
+# Its metrics are on container port "metrics" (9100) inside the pod; the Service does not
+# expose that port, so a PodMonitor scrapes the pod directly. 9100 is not open on the server.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: traefik
+  namespace: monitoring
+  labels: { app.kubernetes.io/part-of: fitops }
+spec:
+  namespaceSelector:
+    matchNames: [kube-system]
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: traefik
+  podMetricsEndpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s
