@@ -29,11 +29,13 @@
 - Prometheus: 30 s scrape, **3-day retention and at most 3 GB**, 4 Gi local-path volume, memory 384 Mi request / 1 Gi limit. Every other part has a memory limit too.
 - Grafana: admin password from Parameter Store (`/trainee-30251/fitops/grafana-admin-password`) through External Secrets; no Grafana volume, because dashboards and the data source come from Git.
 - Dashboards (#660673): JSON files in Git → ConfigMaps labelled `grafana_dashboard: "1"` → loaded by Grafana's sidecar into the "FitOps" folder. UI edits are not saved.
-- SLO shown on the dashboard: 99.5 % of API requests without 5xx and 95 % faster than 250 ms, over a window of up to 3 days (the retention).
+- SLO: first shown as 99.5 % / 250 ms; **replaced by DR-27** (99 % of API requests without 5xx, p95 under 500 ms).
 
 **Consequences.**
 - About 0.7 GB more RAM is used. Check `free -m` before and after; if the server gets tight, lower Prometheus' limit or drop noisy metrics first.
 - `monitoring` runs Pod Security `privileged` (node-exporter reads the host). `fitops-prod` stays `restricted`, and the exporters there follow it.
 - postgres_exporter logs in as `postgres` (read-only queries). A `pg_monitor` user is a Week 4 hardening item.
-- Alertmanager runs but has no receiver yet: alert rules and SNS e-mail are the next task.
+- Alertmanager sends e-mail through SNS since DR-27 (#660674).
+- Helm upgrades of the chart are paused since 17 Dec: one overloaded the server (DR-28).
+- The chart also opens NodePorts for the config-reloader helper ports (e.g. 30566, 32451). Harmless: the security group allows only port 80.
 - Data survives the nightly stop (EBS root disk). It is gone at the final destroy, which is intended.

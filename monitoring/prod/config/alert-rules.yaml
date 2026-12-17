@@ -1,0 +1,159 @@
+# FitOps alert rules (#660674). Prometheus evaluates them every 30 s; firing alerts go to
+# Alertmanager, which e-mails them through SNS (alertmanager-config.yaml, DR-27).
+# Every FitOps alert carries namespace="fitops-prod": the AlertmanagerConfig lives in that
+# namespace and the operator only routes alerts with that label to it.
+#
+# SLO (DR-27), over a rolling window of up to 3 days (Prometheus keeps 3 days):
+#   availability  99 % of API requests answer without a 5xx      -> error budget 1 %
+#   latency       p95 under 500 ms (sign-up / login left out: password hashing is slow on purpose)
+#
+# Severity: critical = members are affected now; warning = look at it today.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: fitops-alerts
+  namespace: monitoring
+  labels: { app.kubernetes.io/part-of: fitops }
+spec:
+  groups:
+    # ---------- recording rules: the SLIs, per service, computed once and reused ----------
+    - name: fitops-sli
+      interval: 30s
+      rules:
+        - record: fitops:http_requests:rate5m
+          expr: sum by (service) (rate(http_requests_total[5m]))
+        - record: fitops:sli_errors:ratio_rate5m
+          expr: 1 - (sum by (service) (rate(http_requests_total{status!~"5.."}[5m])) / sum by (service) (rate(http_requests_total[5m])))
+        - record: fitops:sli_errors:ratio_rate30m
+          expr: 1 - (sum by (service) (rate(http_requests_total{status!~"5.."}[30m])) / sum by (service) (rate(http_requests_total[30m])))
+        - record: fitops:sli_errors:ratio_rate1h
+          expr: 1 - (sum by (service) (rate(http_requests_total{status!~"5.."}[1h])) / sum by (service) (rate(http_requests_total[1h])))
+        - record: fitops:sli_errors:ratio_rate6h
+          expr: 1 - (sum by (service) (rate(http_requests_total{status!~"5.."}[6h])) / sum by (service) (rate(http_requests_total[6h])))
+        - record: fitops:sli_latency_p95:5m
+          expr: histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket{path!~"/api/auth/.*"}[5m])))
+
+    # ---------- is it up? ----------
+    - name: fitops-availability
+      rules:
+        - alert: FitOpsServiceUnavailable
+          expr: kube_deployment_status_replicas_available{namespace="fitops-prod", deployment!~".*-exporter"} < 1
+          for: 1m
+          labels:
+            namespace: fitops-prod
+            severity: critical
+            service: "{{ $labels.deployment }}"
+          annotations:
+            summary: "{{ $labels.deployment }} has no running pod"
+            description: "No pod of {{ $labels.deployment }} has been available for 1 minute. Members get errors on the pages that use it."
+            runbook: "docs/06-runbook.md section 4.13"
+        - alert: FitOpsPostgresDown
+          expr: pg_up == 0
+          for: 1m
+          labels: { namespace: fitops-prod, severity: critical, service: postgres }
+          annotations:
+            summary: "PostgreSQL is not answering"
+            description: "postgres-exporter cannot reach PostgreSQL for 1 minute. Sign-up, payments and bookings fail."
+            runbook: "docs/06-runbook.md section 4.13"
+        - alert: FitOpsRedisDown
+          expr: redis_up == 0
+          for: 1m
+          labels: { namespace: fitops-prod, severity: critical, service: redis }
+          annotations:
+            summary: "Redis is not answering"
+            description: "redis-exporter cannot reach Redis for 1 minute. Class schedule cache and event delivery stop."
+            runbook: "docs/06-runbook.md section 4.13"
+        - alert: FitOpsMetricsDown
+          expr: up{namespace="fitops-prod"} == 0
+          for: 3m
+          labels:
+            namespace: fitops-prod
+            severity: warning
+            service: "{{ $labels.job }}"
+          annotations:
+            summary: "{{ $labels.job }} pod {{ $labels.pod }} does not answer /metrics"
+            description: "The pod runs, but Prometheus cannot scrape it for 3 minutes: it may be stuck."
+            runbook: "docs/06-runbook.md section 4.13"
+
+    # ---------- SLO: error budget burn and latency ----------
+    - name: fitops-slo
+      rules:
+        # 14.4 x budget for 1 h (checked over 5 min too, so it clears fast): 20 % of a 3-day budget in 1 h.
+        # "rate5m > 0.02": at least ~6 requests in 5 min, so one failed request in a quiet minute is not a page.
+        - alert: FitOpsErrorBudgetFastBurn
+          expr: |
+            fitops:sli_errors:ratio_rate1h > (14.4 * 0.01)
+            and fitops:sli_errors:ratio_rate5m > (14.4 * 0.01)
+            and fitops:http_requests:rate5m > 0.02
+          for: 2m
+          labels: { namespace: fitops-prod, severity: critical }
+          annotations:
+            summary: "{{ $labels.service }}: many requests fail (5xx)"
+            description: "{{ $value | humanizePercentage }} of {{ $labels.service }} requests failed in the last hour (objective: under 1 %)."
+            runbook: "docs/06-runbook.md section 4.13"
+        - alert: FitOpsErrorBudgetSlowBurn
+          expr: |
+            fitops:sli_errors:ratio_rate6h > (6 * 0.01)
+            and fitops:sli_errors:ratio_rate30m > (6 * 0.01)
+            and fitops:http_requests:rate5m > 0.02
+          for: 15m
+          labels: { namespace: fitops-prod, severity: warning }
+          annotations:
+            summary: "{{ $labels.service }}: errors use up the error budget"
+            description: "{{ $value | humanizePercentage }} of {{ $labels.service }} requests failed over 6 hours (objective: under 1 %)."
+            runbook: "docs/06-runbook.md section 4.13"
+        - alert: FitOpsLatencyHigh
+          expr: |
+            fitops:sli_latency_p95:5m > 0.5
+            and fitops:http_requests:rate5m > 0.02
+          for: 10m
+          labels: { namespace: fitops-prod, severity: warning }
+          annotations:
+            summary: "{{ $labels.service }} is slow (p95 {{ $value | humanizeDuration }})"
+            description: "95 % of {{ $labels.service }} requests should take under 500 ms; for 10 minutes they have not."
+            runbook: "docs/06-runbook.md section 4.13"
+
+    # ---------- the server and the background work ----------
+    - name: fitops-platform
+      rules:
+        # The kubelet starts evicting pods under 100 Mi available (DR-26 memory notes).
+        - alert: FitOpsNodeMemoryLow
+          expr: node_memory_MemAvailable_bytes < 250 * 1024 * 1024
+          for: 5m
+          labels: { namespace: fitops-prod, severity: warning, service: server }
+          annotations:
+            summary: "PROD server memory low ({{ $value | humanize1024 }}B available)"
+            description: "Under 250 MiB available for 5 minutes. Under 100 MiB Kubernetes starts stopping pods."
+            runbook: "docs/06-runbook.md section 4.13"
+        - alert: FitOpsNodeMemoryCritical
+          expr: node_memory_MemAvailable_bytes < 150 * 1024 * 1024
+          for: 2m
+          labels: { namespace: fitops-prod, severity: critical, service: server }
+          annotations:
+            summary: "PROD server almost out of memory ({{ $value | humanize1024 }}B available)"
+            description: "Under 150 MiB available. Pods are about to be evicted."
+            runbook: "docs/06-runbook.md section 4.13"
+        - alert: FitOpsRedisMemoryHigh
+          expr: redis_memory_used_bytes / redis_memory_max_bytes > 0.9
+          for: 5m
+          labels: { namespace: fitops-prod, severity: warning, service: redis }
+          annotations:
+            summary: "Redis uses {{ $value | humanizePercentage }} of its 64 MB"
+            description: "Policy is noeviction: at 100 % Redis refuses writes (bookings and events fail)."
+            runbook: "docs/06-runbook.md section 4.13"
+        - alert: FitOpsNotificationConsumerDown
+          expr: fitops_notification_consumer_up == 0
+          for: 3m
+          labels: { namespace: fitops-prod, severity: warning, service: notification-service }
+          annotations:
+            summary: "notification-service stopped reading events"
+            description: "Payment, booking and check-in confirmations are not being created."
+            runbook: "docs/06-runbook.md section 4.13"
+        - alert: FitOpsEventsNotPublished
+          expr: sum by (service) (increase(fitops_events_publish_failed_total[10m])) > 0
+          for: 0m
+          labels: { namespace: fitops-prod, severity: warning }
+          annotations:
+            summary: "{{ $labels.service }} could not publish events to Redis"
+            description: "{{ $value | humanize }} events failed in 10 minutes; their confirmations are missing."
+            runbook: "docs/06-runbook.md section 4.13"

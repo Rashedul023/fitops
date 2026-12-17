@@ -14,8 +14,10 @@ spec:
   interval: 10m
   path: ./monitoring/prod/stack
   prune: true
-  wait: true
-  timeout: 20m                  # first install pulls about 8 images
+  # wait: false while the HelmRelease is paused (DR-28): a paused release never reports Ready, and
+  # monitoring-config (rules, AlertmanagerConfig, dashboards) must not be blocked by that.
+  wait: false
+  timeout: 20m
   sourceRef:
     kind: GitRepository
     name: fitops
