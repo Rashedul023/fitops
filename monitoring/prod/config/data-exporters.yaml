@@ -28,6 +28,7 @@ spec:
       containers:
         - name: exporter
           image: quay.io/prometheuscommunity/postgres-exporter:v0.19.1
+          args: ["--collector.postmaster"]   # off by default; gives pg_postmaster_start_time_seconds ("Up for")
           ports: [{ name: metrics, containerPort: 9187 }]
           env:
             - { name: DATA_SOURCE_URI, value: "postgres:5432/postgres?sslmode=disable" }
