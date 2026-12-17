@@ -17,6 +17,11 @@ metadata:
   name: kube-prometheus-stack
   namespace: monitoring
 spec:
+  # PAUSED (DR-28, 17 Dec): a Helm upgrade of this chart overloaded the 4 GB server. The running
+  # release stays as it is; Flux makes no Helm change while this is true. Alert routing goes through
+  # AlertmanagerConfig (monitoring/prod/config), not these values. Before a full rebuild of PROD,
+  # set it to false so the chart installs (runbook 4.13).
+  suspend: true
   interval: 1h
   timeout: 15m
   chart:

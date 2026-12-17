@@ -563,7 +563,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Red area = above 0.5 %, the availability objective (see FitOps / SLO).",
+      "description": "Red area = above 1 %, the availability objective is 99 % (see FitOps / SLO).",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -611,7 +611,7 @@
               },
               {
                 "color": "red",
-                "value": 0.005
+                "value": 0.01
               }
             ]
           }
@@ -642,7 +642,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "95 % of requests were faster than this. Red area = slower than 250 ms.",
+      "description": "95 % of requests were faster than this. Red area = slower than 500 ms, the latency objective.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -690,7 +690,7 @@
               },
               {
                 "color": "red",
-                "value": 0.25
+                "value": 0.5
               }
             ]
           }

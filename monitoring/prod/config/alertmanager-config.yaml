@@ -1,0 +1,63 @@
+# Alerts -> e-mail through SNS (#660674, DR-27), WITHOUT a Helm upgrade (DR-28).
+# The Prometheus Operator merges this object into Alertmanager's running config within about a
+# minute. Because it lives in fitops-prod, the operator adds the matcher namespace="fitops-prod":
+# only FitOps alerts (alert-rules.yaml) and chart alerts about fitops-prod pods are e-mailed.
+# Everything else keeps going to the chart's "null" receiver (no e-mail), e.g. Watchdog.
+#
+# Credentials: none. Alertmanager signs the SNS call with the server's IAM role; role-node may
+# sns:Publish to trainee-30251-fitops-sns-alerts only (PublishAlerts, Week 1). The pod reaches the
+# role through IMDSv2 (hop limit 2), like External Secrets.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: fitops-email
+  namespace: fitops-prod
+  labels: { app.kubernetes.io/part-of: fitops }
+spec:
+  route:
+    receiver: sns-email
+    groupBy: [alertname, service]
+    groupWait: 30s          # wait for related alerts, then one e-mail
+    groupInterval: 3m       # changes (new alert, resolved) at most every 3 min
+    repeatInterval: 6h      # still firing: remind every 6 h
+    matchers:
+      - name: severity
+        matchType: "=~"
+        value: "critical|warning"   # info is not worth an e-mail
+  inhibitRules:
+    # a critical alert hides the warning of the same alert and service
+    - sourceMatch:
+        - { name: severity, value: critical }
+      targetMatch:
+        - { name: severity, matchType: "=~", value: "warning|info" }
+      equal: [alertname, service]
+    # a service with no pod also fails its requests: one e-mail is enough
+    - sourceMatch:
+        - { name: alertname, value: FitOpsServiceUnavailable }
+      targetMatch:
+        - { name: alertname, matchType: "=~", value: "FitOpsErrorBudget.*|FitOpsLatencyHigh|FitOpsNotificationConsumerDown" }
+      equal: [service]
+  receivers:
+    - name: sns-email
+      snsConfigs:
+        - topicARN: arn:aws:sns:ap-south-1:072262450408:trainee-30251-fitops-sns-alerts
+          sigv4:
+            region: ap-south-1
+          sendResolved: true
+          # SNS: subject max 100 characters, one line
+          subject: '[{{ .Status | toUpper }}] FitOps PROD: {{ .CommonLabels.alertname }}{{ with .CommonLabels.service }} ({{ . }}){{ end }}'
+          message: |-
+            FitOps PROD alert: {{ .Status | toUpper }}
+            {{ range .Alerts }}
+            ------------------------------------------------------------
+            {{ .Status | toUpper }}: {{ .Labels.alertname }} (severity: {{ .Labels.severity }})
+            {{ .Annotations.summary }}
+            {{ .Annotations.description }}
+            {{ with .Labels.service }}Service:  {{ . }}
+            {{ end }}Started:  {{ .StartsAt.UTC.Format "2006-01-02 15:04:05" }} UTC (Dhaka = UTC+6)
+            {{ if eq .Status "resolved" }}Resolved: {{ .EndsAt.UTC.Format "2006-01-02 15:04:05" }} UTC
+            {{ end }}{{ with .Annotations.runbook }}Runbook:  {{ . }}
+            {{ end }}{{ end }}
+            ------------------------------------------------------------
+            Look: bash scripts/prod-ui.sh grafana  ->  http://localhost:3000  (FitOps / Services)
+            Alerts: bash scripts/prod-ui.sh alertmanager  ->  http://localhost:9093

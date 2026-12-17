@@ -1,6 +1,6 @@
 # FitOps Runbook
 
-**Version:** 1.5 · **Date:** 2026-12-17 · Added 4.11 (releases, approval, rollback, autoscaling) and 4.12 (monitoring); DEV now pulls images from ECR (DR-25)
+**Version:** 1.6 · **Date:** 2026-12-17 · Added 4.13 (SLO, alerts, alert drill, paused Helm upgrades); 4.12: KUBECONFIG for flux. 1.5: added 4.11 (releases) and 4.12 (monitoring)
 
 How to run and operate FitOps from this repository, step by step. Each procedure lists what you need, the exact commands, and how to check it worked. New sections are added as each part of the platform is built.
 
@@ -700,7 +700,7 @@ PROD only, namespace `monitoring`, installed by Flux: Kustomization `monitoring`
 | Part | What it does | Reach it |
 | --- | --- | --- |
 | Prometheus | Scrapes every 30 s; keeps 3 days or 3 GB | `bash scripts/prod-ui.sh prometheus` → http://localhost:9090 |
-| Alertmanager | Sends alerts (receivers come with the alerting task) | `bash scripts/prod-ui.sh alertmanager` → http://localhost:9093 |
+| Alertmanager | E-mails FitOps alerts through SNS (section 4.13) | `bash scripts/prod-ui.sh alertmanager` → http://localhost:9093 |
 | Grafana | Dashboards; folder **FitOps** = Services, SLO, Cluster, PostgreSQL, Redis | `bash scripts/prod-ui.sh grafana` → http://localhost:3000, user `admin` |
 
 `prod-ui.sh` opens an SSM port-forwarding tunnel (document `AWS-StartPortForwardingSession`) to the UI's NodePort on the server's 127.0.0.1. The security group stays port 80 only. Keep the window open while you use the page; Ctrl+C closes it. (`...ToRemoteHost` is not allowed for my IAM user.)
@@ -717,6 +717,7 @@ kubectl -n monitoring rollout restart deploy/kube-prometheus-stack-grafana
 
 **Quick health check (SSM shell, as root):**
 ```bash
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml               # needed by flux (kubectl works without it)
 flux get kustomizations                                   # monitoring, monitoring-config: True
 kubectl -n monitoring get helmrelease,pods,pvc
 kubectl get --raw '/api/v1/namespaces/monitoring/services/kube-prometheus-stack-prometheus:http-web/proxy/api/v1/targets?state=active' \
@@ -727,6 +728,13 @@ free -m                                                   # "available" should s
 **What is scraped:** the 4 API services (`/metrics` on port `http`, ServiceMonitor `fitops-services`), PostgreSQL and Redis through `postgres-exporter` and `redis-exporter` in `fitops-prod` (`fitops-data`), Traefik (PodMonitor `traefik`), and the cluster itself (kubelet, API server, CoreDNS, kube-state-metrics, node-exporter).
 
 **Change a dashboard:** edit `monitoring/prod/config/dashboards/<name>.json` in a PR. After the merge, Flux updates the ConfigMap and Grafana's sidecar reloads it within about 1 min. Edits made in the Grafana UI are not saved.
+
+**Apply a monitoring change now** (otherwise Flux does it within 10 min). `monitoring-config` is its own Kustomization, so reconcile it too:
+```bash
+flux reconcile kustomization fitops-cluster --with-source -n flux-system
+flux reconcile kustomization monitoring-config -n flux-system   # rules, AlertmanagerConfig, monitors, exporters, dashboards
+```
+Chart values (`monitoring/prod/stack/kube-prometheus-stack.yaml`) are **not** applied: the HelmRelease is paused (`suspend: true`, DR-28).
 
 **Monitor a new service:** give its Service the label `app: <name>` and a port named `http` that serves `/metrics`, then add `<name>` to the list in `monitoring/prod/config/service-monitors.yaml`.
 
@@ -740,7 +748,70 @@ free -m                                                   # "available" should s
 | Prometheus `OOMKilled` | `kubectl -n monitoring describe pod prometheus-kube-prometheus-stack-prometheus-0` | Check `free -m`; raise its limit a little or drop noisy metrics |
 | Disk filling | `df -h /` | Retention is 3 days / 3 GB; lower `retentionSize` |
 
-### 4.13 If something goes wrong
+### 4.13 SLO and alerts (e-mail through SNS)
+
+**SLO (DR-27):** 99 % of API requests without a 5xx; p95 under 500 ms (sign-up and login left out). Shown on **FitOps / SLO**.
+
+**How an alert reaches you:**
+1. A rule in `monitoring/prod/config/alert-rules.yaml` fires. Every FitOps alert has the label `namespace="fitops-prod"`.
+2. The AlertmanagerConfig `fitops-email` (in `fitops-prod`, file `alertmanager-config.yaml`) routes it to SNS topic `trainee-30251-fitops-sns-alerts`.
+3. The topic sends an e-mail from "AWS Notifications", subject `[FIRING] FitOps PROD: <alert> (<service>)`. When the alert clears, the same comes again with `[RESOLVED]`.
+
+It takes about 2–3 min from failure to e-mail. No key is involved: Alertmanager uses the server's IAM role. Alerts without `namespace="fitops-prod"` (for example `Watchdog` or node alerts from the chart) are shown in Alertmanager but not e-mailed.
+
+| Alert | Severity | Fires when | First thing to do |
+| --- | --- | --- | --- |
+| FitOpsServiceUnavailable | critical | a Deployment has 0 available pods for 1 min | `kubectl -n fitops-prod get pods`; `describe pod`; logs |
+| FitOpsPostgresDown / FitOpsRedisDown | critical | the database does not answer for 1 min | `kubectl -n fitops-prod get pods postgres-0 redis-0`; logs |
+| FitOpsErrorBudgetFastBurn | critical | over 14.4 % of a service's requests fail (1 h and 5 min) | FitOps / Services: which route; logs of that service; recent release? then roll back (4.11) |
+| FitOpsNodeMemoryCritical | critical | under 150 MiB available | `free -m`; `kubectl top pods -A --sort-by=memory`; scale Grafana to 0 (below) |
+| FitOpsErrorBudgetSlowBurn | warning | over 6 % fail (6 h and 30 min) | as fast burn, less urgent |
+| FitOpsLatencyHigh | warning | p95 above 500 ms for 10 min | FitOps / Services latency and CPU panels; HPA |
+| FitOpsNodeMemoryLow | warning | under 250 MiB available for 5 min | as above |
+| FitOpsRedisMemoryHigh | warning | Redis above 90 % of 64 MB | FitOps / Redis |
+| FitOpsNotificationConsumerDown | warning | notification-service stopped reading events | logs of notification-service |
+| FitOpsEventsNotPublished | warning | a service could not write an event to Redis | Redis health; logs of that service |
+| FitOpsMetricsDown | warning | a pod runs but does not answer `/metrics` for 3 min | logs; restart the pod |
+
+**See what is firing:** `bash scripts/prod-ui.sh alertmanager` → http://localhost:9093 (or Prometheus → Alerts).
+
+**Silence an alert during planned work:** Alertmanager UI → **New silence**: matcher `alertname="…"`, duration, and a comment with the Redmine number. Don't change rules for this.
+
+**Test e-mail delivery:**
+```bash
+# 1. SNS only, with the server role (SSM shell)
+aws sns publish --region ap-south-1 \
+  --topic-arn arn:aws:sns:ap-south-1:072262450408:trainee-30251-fitops-sns-alerts \
+  --subject "FitOps PROD: SNS test" --message "Test from the PROD server role."
+# 2. The whole path Alertmanager -> SNS -> e-mail (a fake alert; it resolves by itself after ~5 min)
+kubectl -n monitoring exec alertmanager-kube-prometheus-stack-alertmanager-0 -c alertmanager -- \
+  amtool alert add FitOpsTestAlert severity=warning service=test namespace=fitops-prod \
+  --annotation=summary="Test alert from Alertmanager" --alertmanager.url=http://localhost:9093
+```
+
+**Alert drill (#660675): stop a service, get both e-mails.** notification-service is used because stopping it only delays confirmations: events wait in Redis and are read when it comes back.
+```bash
+# SSM shell, as root
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+flux suspend kustomization apps -n flux-system           # otherwise Flux puts the pods back
+kubectl -n fitops-prod scale deploy/notification-service --replicas=0
+# ~2–3 min: [FIRING] FitOps PROD: FitOpsServiceUnavailable (notification-service)
+flux resume kustomization apps -n flux-system            # restore = Flux applies Git again (2 replicas)
+kubectl -n fitops-prod rollout status deploy/notification-service
+# ~3–5 min: [RESOLVED] ...
+```
+Never leave `apps` suspended: check with `flux get kustomizations` that `apps` says `SUSPENDED False`.
+
+**Memory and the paused chart (DR-28):**
+- The monitoring HelmRelease has `suspend: true` in Git: Flux makes no Helm change on PROD, because one Helm upgrade overloaded the 4 GB server on 17 Dec.
+- Before a release, a load test or the drill: `free -m`. If `available` is under ~600 MB, scale Grafana to 0 for the duration and back to 1 afterwards:
+  ```bash
+  kubectl -n monitoring scale deploy kube-prometheus-stack-grafana --replicas=0   # later: --replicas=1
+  ```
+- If the server gets slow: scale Grafana to 0 first, then look (`uptime`, `free -m`).
+- **Full rebuild of PROD:** set `suspend: false` in `monitoring/prod/stack/kube-prometheus-stack.yaml` (PR) so Flux installs the chart on the new server, then back to `true`.
+
+### 4.14 If something goes wrong
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
