@@ -28,7 +28,7 @@ read -r id ip <<<"$out"
 [ -n "${id:-}" ] && [ "$id" != "None" ] || { echo "PROD server is not running" >&2; exit 1; }
 
 echo "Tunnel to ${1:-grafana} on $id -> open http://localhost:$local_port  (Ctrl+C to stop)"
-if [ "${MODE:-remote}" = local ]; then
+if [ "${MODE:-local}" = local ]; then
   aws ssm start-session --region "$REGION" --target "$id" \
     --document-name AWS-StartPortForwardingSession \
     --parameters "{\"portNumber\":[\"$remote\"],\"localPortNumber\":[\"$local_port\"]}"
