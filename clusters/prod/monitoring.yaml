@@ -1,0 +1,38 @@
+# Monitoring on PROD (#660672), in two steps because Flux must create the CRDs before it can
+# apply objects that use them:
+#   1. "monitoring"        -> ./monitoring/prod/stack   kube-prometheus-stack (installs the ServiceMonitor CRDs)
+#   2. "monitoring-config" -> ./monitoring/prod/config  what to scrape + dashboards (uses those CRDs)
+# "apps" does NOT depend on monitoring: a broken monitoring stack never blocks a FitOps release.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: monitoring
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform            # External Secrets CRDs (Grafana's admin password comes from Parameter Store)
+  interval: 10m
+  path: ./monitoring/prod/stack
+  prune: true
+  wait: true
+  timeout: 20m                  # first install pulls about 8 images
+  sourceRef:
+    kind: GitRepository
+    name: fitops
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: monitoring-config
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: monitoring          # ServiceMonitor / PodMonitor CRDs exist only after the chart is installed
+  interval: 10m
+  path: ./monitoring/prod/config
+  prune: true
+  wait: true
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: fitops

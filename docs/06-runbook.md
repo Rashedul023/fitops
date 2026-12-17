@@ -1,6 +1,6 @@
 # FitOps Runbook
 
-**Version:** 1.4 · **Date:** 2026-12-11 · Added section 4 (PROD on AWS)
+**Version:** 1.5 · **Date:** 2026-12-17 · Added 4.11 (releases, approval, rollback, autoscaling) and 4.12 (monitoring); DEV now pulls images from ECR (DR-25)
 
 How to run and operate FitOps from this repository, step by step. Each procedure lists what you need, the exact commands, and how to check it worked. New sections are added as each part of the platform is built.
 
@@ -22,6 +22,15 @@ How to run and operate FitOps from this repository, step by step. Each procedure
 | VirtualBox | 7.x | `VBoxManage --version` |
 | Vagrant | 2.4.x | `vagrant --version` |
 | Free memory on the laptop | 8 GB for the VM | Quit Docker Desktop while the VM runs |
+
+### For PROD on AWS (section 4)
+
+| Tool | Version | Check |
+| --- | --- | --- |
+| AWS CLI v2, profile `fitops` | 2.x | `aws sts get-caller-identity --profile fitops` |
+| Session Manager plugin | any recent | `session-manager-plugin --version` |
+| Terraform | 1.10 or newer | `terraform version` |
+| Docker Desktop, running (VM halted) | any recent | `docker version` |
 
 All commands are for **Git Bash on Windows**, run from the repository root unless a step says otherwise. In the examples the repository is at `/c/Users/BJIT/Desktop/fitops`; use your own path.
 
@@ -408,10 +417,10 @@ FitOps runs in the namespace `fitops-dev` of the DEV VM, described as Kubernetes
 | Path | What it is |
 | --- | --- |
 | `deploy/base/` | FitOps described once: one folder per workload (`member-service`, `membership-service`, `class-service`, `notification-service`, `frontend`, `postgres`, `redis`), plus `configmap.yaml` and `ingress.yaml` |
-| `deploy/overlays/dev/` | DEV differences: namespace `fitops-dev`, images `fitops/<service>:dev` (never pulled), 1 replica, database disk 2 Gi |
+| `deploy/overlays/dev/` | DEV differences: namespace `fitops-dev`, the same ECR images as PROD pinned by digest (pulled with the Secret `ecr-pull`, DR-25), 1 replica, database disk 2 Gi |
 | `deploy/overlays/prod/` | PROD differences (used from Day 8): namespace `fitops-prod`, ECR images, 2 replicas, PodDisruptionBudgets |
 | `clusters/dev/` | What Flux applies in DEV: the namespace (Pod Security `restricted`) and the dev overlay |
-| `dev/load-images.sh` | Builds the five images inside the VM and imports them into k3s (until Jenkins, DR-16) |
+| `dev/load-images.sh` | Builds the images inside the VM and imports them into k3s. Offline fallback only: since DR-25, Jenkins builds, pushes to ECR and pins DEV (section 4.11) |
 
 What runs in `fitops-dev`:
 
@@ -428,6 +437,8 @@ Credentials come from the Secret `fitops-secrets`, created from the git-ignored 
 All commands in this section run **inside the VM** (`cd dev && vagrant ssh`); the repository is at `/vagrant`.
 
 ### 3.1 Build the images
+
+Normal way: merge a PR to `main`; Jenkins builds the changed images, pushes them to ECR and pins DEV (section 4.11). The commands below are the offline fallback only (DR-16, replaced by DR-25).
 
 ```bash
 sudo bash /vagrant/dev/load-images.sh                  # all five, 20–30 minutes the first time
@@ -499,7 +510,7 @@ The numbers before and after are the same: each database pod keeps its own disk 
 | Logs of a service | `kubectl -n fitops-dev logs deploy/class-service -f` |
 | Why a pod does not start | `kubectl -n fitops-dev describe pod <pod>` (Events at the bottom) |
 | Restart a service | `kubectl -n fitops-dev rollout restart deploy/<service>` |
-| New code in one service | `sudo bash /vagrant/dev/load-images.sh <service>` |
+| New code in one service | merge a PR to `main`; Jenkins builds it and deploys it to DEV (section 4.11) |
 | Change replicas, limits, settings | edit `deploy/…` on Windows → pull request → merge (Flux applies it) |
 | Open a database shell | `kubectl -n fitops-dev exec -it postgres-0 -- psql -U postgres -d members_db` |
 | Read the final YAML Flux applies | `kubectl kustomize /vagrant/clusters/dev \| less` |
@@ -522,7 +533,7 @@ Look first: `kubectl -n fitops-dev get pods`, then `describe pod` and `logs` for
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| `ErrImageNeverPull` | The image is not in k3s | `sudo bash /vagrant/dev/load-images.sh <service>` |
+| `ImagePullBackOff` | `ecr-pull` Secret missing or expired (ECR login lasts 12 h) | `sudo systemctl start fitops-dev-ecr-secret.service`, then delete the pod |
 | `CreateContainerConfigError`, secret or key not found | DEV Secret missing | `sudo bash /vagrant/dev/setup-dev.sh --step secrets` |
 | `forbidden: violates PodSecurity "restricted"` | A container breaks a security rule (root, privileges, capabilities) | The message names the field; fix it in `deploy/` |
 | `0/1 Running` for a while | Readiness probe waiting for PostgreSQL or Redis | Wait; if it stays, check that service's logs |
@@ -533,18 +544,6 @@ Look first: `kubectl -n fitops-dev get pods`, then `describe pod` and `logs` for
 | `502 Bad Gateway` | The service behind `/api/...` is down | Logs of that service |
 | Flux `kustomize build failed` | A YAML error on `main` | `kubectl kustomize /vagrant/clusters/dev` shows the line; fix it with a pull request |
 | Pods `Pending`, `Insufficient memory` | VM memory full | `kubectl describe node fitops-dev`; stop Jenkins for now: `sudo systemctl stop jenkins` |
-
-
-
-
-### For PROD on AWS (section 4)
-
-| Tool | Version | Check |
-| --- | --- | --- |
-| AWS CLI v2, profile `fitops` | 2.x | `aws sts get-caller-identity --profile fitops` |
-| Session Manager plugin | any recent | `session-manager-plugin --version` |
-| Terraform | 1.10 or newer | `terraform version` |
-| Docker Desktop, running (VM halted) | any recent | `docker version` |
 
 ## 4. PROD on AWS
 
@@ -666,7 +665,82 @@ Secrets, images and state survive (they are outside this stack). **The database 
 bash scripts/check-tags.sh         # every row OK, last line "N resources, 0 with problems"
 ```
 
-### 4.11 If something goes wrong
+### 4.11 Releases, approval, rollback and autoscaling
+
+**A release (nothing by hand):**
+1. Merge a PR to `main`.
+2. Within 5 min, Jenkins builds the changed images: tests → build → Trivy → push to ECR.
+3. Jenkins pins DEV to the pushed digests (commit "Promote <sha> to DEV" by FitOps CI) and checks every DEV pod and the `/api/version/...` answers.
+4. Jenkins waits for approval: open the build, click **Promote to PROD** (user `admin`, 30 min limit).
+5. Jenkins pins PROD to the same digests ("Promote <sha> to PROD … approved by admin"). Flux on PROD applies it in about 1–2 min, and Jenkins waits until PROD answers with the new version.
+
+**Check what runs where:**
+```bash
+curl -s http://192.168.56.10/api/version/class; echo          # DEV
+curl -s "$(bash scripts/prod-url.sh)/api/version/class"; echo  # PROD
+git log --oneline --author="FitOps CI" -6                      # the last promotions
+```
+
+**Roll PROD back (zero downtime):**
+1. Start `bash scripts/request-loop.sh 300` in a second terminal.
+2. On a branch, run `git revert --no-edit <the "Promote … to PROD" commit>`, then push, open the PR and merge.
+3. Flux applies the previous digests within about 2 min. The loop shows the old version again, with `failed=0`.
+4. No rebuild: the old images are still in ECR.
+
+**Autoscaling:** class-service runs 2–4 pods on CPU (target 70% of 50m). Through SSM:
+```bash
+kubectl -n fitops-prod get hpa class-service
+kubectl -n fitops-prod top pods
+```
+
+### 4.12 Monitoring (Prometheus, Alertmanager, Grafana)
+
+PROD only, namespace `monitoring`, installed by Flux: Kustomization `monitoring` (`./monitoring/prod/stack`, the kube-prometheus-stack chart) and then `monitoring-config` (`./monitoring/prod/config`, what to scrape and the dashboards). See DR-26.
+
+| Part | What it does | Reach it |
+| --- | --- | --- |
+| Prometheus | Scrapes every 30 s; keeps 3 days or 3 GB | `bash scripts/prod-ui.sh prometheus` → http://localhost:9090 |
+| Alertmanager | Sends alerts (receivers come with the alerting task) | `bash scripts/prod-ui.sh alertmanager` → http://localhost:9093 |
+| Grafana | Dashboards; folder **FitOps** = Services, SLO, Cluster, PostgreSQL, Redis | `bash scripts/prod-ui.sh grafana` → http://localhost:3000, user `admin` |
+
+`prod-ui.sh` opens an SSM port-forwarding tunnel (document `AWS-StartPortForwardingSession`) to the UI's NodePort on the server's 127.0.0.1. The security group stays port 80 only. Keep the window open while you use the page; Ctrl+C closes it. (`...ToRemoteHost` is not allowed for my IAM user.)
+
+**Grafana password:** `GRAFANA_ADMIN_PASSWORD` in `~/.fitops/prod-secrets.env`, stored by `set-secrets.sh` as `/trainee-30251/fitops/grafana-admin-password`. Copy it without showing it:
+```bash
+grep '^GRAFANA_ADMIN_PASSWORD=' ~/.fitops/prod-secrets.env | cut -d= -f2- | tr -d '\r\n' | clip
+```
+To change it: edit the line, run `bash scripts/set-secrets.sh`, then in the SSM shell:
+```bash
+kubectl -n monitoring annotate externalsecret grafana-admin force-sync=$(date +%s) --overwrite
+kubectl -n monitoring rollout restart deploy/kube-prometheus-stack-grafana
+```
+
+**Quick health check (SSM shell, as root):**
+```bash
+flux get kustomizations                                   # monitoring, monitoring-config: True
+kubectl -n monitoring get helmrelease,pods,pvc
+kubectl get --raw '/api/v1/namespaces/monitoring/services/kube-prometheus-stack-prometheus:http-web/proxy/api/v1/targets?state=active' \
+  | grep -o '"health":"[a-z]*"' | sort | uniq -c        # every line "up"
+free -m                                                   # "available" should stay above 400 MB
+```
+
+**What is scraped:** the 4 API services (`/metrics` on port `http`, ServiceMonitor `fitops-services`), PostgreSQL and Redis through `postgres-exporter` and `redis-exporter` in `fitops-prod` (`fitops-data`), Traefik (PodMonitor `traefik`), and the cluster itself (kubelet, API server, CoreDNS, kube-state-metrics, node-exporter).
+
+**Change a dashboard:** edit `monitoring/prod/config/dashboards/<name>.json` in a PR. After the merge, Flux updates the ConfigMap and Grafana's sidecar reloads it within about 1 min. Edits made in the Grafana UI are not saved.
+
+**Monitor a new service:** give its Service the label `app: <name>` and a port named `http` that serves `/metrics`, then add `<name>` to the list in `monitoring/prod/config/service-monitors.yaml`.
+
+| Symptom | Check | Fix |
+| --- | --- | --- |
+| `monitoring` not Ready | `kubectl -n monitoring describe helmrelease kube-prometheus-stack` | Read the last event; image pulls or a timeout usually pass on the next try (3 retries) |
+| `monitoring-config`: `no matches for kind ServiceMonitor` | `monitoring` not Ready yet | Wait for it; `flux reconcile kustomization monitoring-config -n flux-system` |
+| Grafana pod `CreateContainerConfigError` | `kubectl -n monitoring get externalsecret grafana-admin` | Parameter missing: `bash scripts/set-secrets.sh` |
+| A target is `down` | Prometheus → Status → Target health shows the error | Pod not Ready, wrong port name, or no `/metrics` |
+| Tunnel opens, but the page is empty or reset | In the SSM shell: `curl -sI http://127.0.0.1:30300/login` | Grafana pod not Running, or the NodePort doesn't answer on 127.0.0.1 |
+| Prometheus `OOMKilled` | `kubectl -n monitoring describe pod prometheus-kube-prometheus-stack-prometheus-0` | Check `free -m`; raise its limit a little or drop noisy metrics |
+| Disk filling | `df -h /` | Retention is 3 days / 3 GB; lower `retentionSize` |
+
+### 4.13 If something goes wrong
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |

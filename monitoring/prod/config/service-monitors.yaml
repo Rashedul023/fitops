@@ -1,0 +1,46 @@
+# What Prometheus scrapes in fitops-prod (#660672).
+# A ServiceMonitor finds Services by label, then scrapes every Ready pod behind them.
+
+# 1) The four API services: GET /metrics on the "http" port (8001-8004).
+#    honorLabels keeps the app's own "service" label (member-service, ...) instead of renaming
+#    it to exported_service, so the dashboards can use service="...".
+#    The frontend (nginx) has no /metrics; its traffic is measured by Traefik (traefik-podmonitor.yaml).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: fitops-services
+  namespace: monitoring
+  labels: { app.kubernetes.io/part-of: fitops }
+spec:
+  namespaceSelector:
+    matchNames: [fitops-prod]
+  selector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [member-service, membership-service, class-service, notification-service]
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+      honorLabels: true
+---
+# 2) PostgreSQL and Redis, through their exporters (data-exporters.yaml).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: fitops-data
+  namespace: monitoring
+  labels: { app.kubernetes.io/part-of: fitops }
+spec:
+  namespaceSelector:
+    matchNames: [fitops-prod]
+  selector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [postgres-exporter, redis-exporter]
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s
