@@ -1,7 +1,7 @@
 {
   "uid": "fitops-slo",
   "title": "FitOps / SLO",
-  "description": "Service level objectives: 99.5 % of API requests succeed, 95 % are faster than 250 ms. Prometheus keeps 3 days, so the longest window is 3 days.",
+  "description": "Service level objectives: 99.5 % of API requests succeed, 95 % are faster than 250 ms (sign-up/login excluded). Prometheus keeps 3 days, so the longest window is 3 days.",
   "tags": [
     "fitops"
   ],
@@ -127,7 +127,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "1 - (sum(rate(http_requests_total{status=~\"5..\"}[$window])) / sum(rate(http_requests_total[$window])))",
+          "expr": "sum(rate(http_requests_total{status!~\"5..\"}[$window])) / sum(rate(http_requests_total[$window]))",
           "legendFormat": "availability",
           "refId": "A",
           "instant": true,
@@ -195,7 +195,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "1 - (sum(rate(traefik_service_requests_total{service=~\"fitops-prod-.*\",code=~\"5..\"}[$window])) / sum(rate(traefik_service_requests_total{service=~\"fitops-prod-.*\"}[$window])))",
+          "expr": "sum(rate(traefik_service_requests_total{service=~\"fitops-prod-.*\",code!~\"5..\"}[$window])) / sum(rate(traefik_service_requests_total{service=~\"fitops-prod-.*\"}[$window]))",
           "legendFormat": "edge",
           "refId": "A",
           "instant": true,
@@ -250,7 +250,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Share of API requests answered in under 250 ms. Objective: 95 %.",
+      "description": "Share of API requests answered in under 250 ms. Objective: 95 %. Sign-up and login (/api/auth/*) are left out: their password hashing is slow on purpose.",
       "gridPos": {
         "h": 5,
         "w": 6,
@@ -263,7 +263,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(http_request_duration_seconds_bucket{le=\"0.25\"}[$window])) / sum(rate(http_request_duration_seconds_count[$window]))",
+          "expr": "sum(rate(http_request_duration_seconds_bucket{le=\"0.25\",path!~\"/api/auth/.*\"}[$window])) / sum(rate(http_request_duration_seconds_count{path!~\"/api/auth/.*\"}[$window]))",
           "legendFormat": "fast",
           "refId": "A",
           "instant": true,
@@ -331,7 +331,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "1 - ((1 - (1 - (sum(rate(http_requests_total{status=~\"5..\"}[$window])) / sum(rate(http_requests_total[$window]))))) / (1 - 0.995))",
+          "expr": "1 - ((1 - (sum(rate(http_requests_total{status!~\"5..\"}[$window])) / sum(rate(http_requests_total[$window])))) / (1 - 0.995))",
           "legendFormat": "budget",
           "refId": "A",
           "instant": true,
@@ -412,7 +412,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "1 - (sum by (service) (rate(http_requests_total{status=~\"5..\"}[$window])) / sum by (service) (rate(http_requests_total[$window])))",
+          "expr": "sum by (service) (rate(http_requests_total{status!~\"5..\"}[$window])) / sum by (service) (rate(http_requests_total[$window]))",
           "legendFormat": "{{service}}",
           "refId": "A",
           "instant": true,
@@ -480,7 +480,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (service) (rate(http_request_duration_seconds_bucket{le=\"0.25\"}[$window])) / sum by (service) (rate(http_request_duration_seconds_count[$window]))",
+          "expr": "sum by (service) (rate(http_request_duration_seconds_bucket{le=\"0.25\",path!~\"/api/auth/.*\"}[$window])) / sum by (service) (rate(http_request_duration_seconds_count{path!~\"/api/auth/.*\"}[$window]))",
           "legendFormat": "{{service}}",
           "refId": "A",
           "instant": true,
@@ -561,7 +561,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(sum(rate(http_requests_total{status=~\"5..\"}[5m])) / sum(rate(http_requests_total[5m]))) / 0.005",
+          "expr": "(1 - sum(rate(http_requests_total{status!~\"5..\"}[5m])) / sum(rate(http_requests_total[5m]))) / 0.005",
           "legendFormat": "5 min",
           "refId": "A"
         },
@@ -570,7 +570,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(sum(rate(http_requests_total{status=~\"5..\"}[1h])) / sum(rate(http_requests_total[1h]))) / 0.005",
+          "expr": "(1 - sum(rate(http_requests_total{status!~\"5..\"}[1h])) / sum(rate(http_requests_total[1h]))) / 0.005",
           "legendFormat": "1 h",
           "refId": "B"
         }
@@ -653,7 +653,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "1 - (sum(rate(http_requests_total{status=~\"5..\"}[1h])) / sum(rate(http_requests_total[1h])))",
+          "expr": "sum(rate(http_requests_total{status!~\"5..\"}[1h])) / sum(rate(http_requests_total[1h]))",
           "legendFormat": "API",
           "refId": "A"
         },
@@ -662,7 +662,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "1 - (sum(rate(traefik_service_requests_total{service=~\"fitops-prod-.*\",code=~\"5..\"}[1h])) / sum(rate(traefik_service_requests_total{service=~\"fitops-prod-.*\"}[1h])))",
+          "expr": "sum(rate(traefik_service_requests_total{service=~\"fitops-prod-.*\",code!~\"5..\"}[1h])) / sum(rate(traefik_service_requests_total{service=~\"fitops-prod-.*\"}[1h]))",
           "legendFormat": "edge",
           "refId": "B"
         }
