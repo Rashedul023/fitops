@@ -1233,7 +1233,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(fitops_member_signups_total[24h]))",
+          "expr": "(sum(increase(fitops_member_signups_total[24h]))) or vector(0)",
           "legendFormat": "Sign-ups",
           "refId": "A",
           "instant": true,
@@ -1297,7 +1297,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(fitops_member_logins_total{result=\"ok\"}[24h]))",
+          "expr": "(sum(increase(fitops_member_logins_total{result=\"ok\"}[24h]))) or vector(0)",
           "legendFormat": "Logins OK",
           "refId": "A",
           "instant": true,
@@ -1361,7 +1361,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(fitops_payments_total{status=\"succeeded\"}[24h]))",
+          "expr": "(sum(increase(fitops_payments_total{status=\"succeeded\"}[24h]))) or vector(0)",
           "legendFormat": "Payments",
           "refId": "A",
           "instant": true,
@@ -1425,7 +1425,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(fitops_revenue_bdt_total[24h]))",
+          "expr": "(sum(increase(fitops_revenue_bdt_total[24h]))) or vector(0)",
           "legendFormat": "Revenue (BDT)",
           "refId": "A",
           "instant": true,
@@ -1489,7 +1489,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(fitops_bookings_total{result=\"booked\"}[24h]))",
+          "expr": "(sum(increase(fitops_bookings_total{result=\"booked\"}[24h]))) or vector(0)",
           "legendFormat": "Bookings",
           "refId": "A",
           "instant": true,
@@ -1553,7 +1553,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(fitops_checkins_total[24h]))",
+          "expr": "(sum(increase(fitops_checkins_total[24h]))) or vector(0)",
           "legendFormat": "Check-ins",
           "refId": "A",
           "instant": true,
@@ -1680,7 +1680,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(fitops_notifications_failed_total[15m]))",
+          "expr": "sum(increase(fitops_notifications_failed_total[15m])) or vector(0)",
           "legendFormat": "notification events failed",
           "refId": "A"
         },
@@ -1689,7 +1689,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(fitops_events_publish_failed_total[15m]))",
+          "expr": "sum(increase(fitops_events_publish_failed_total[15m])) or vector(0)",
           "legendFormat": "events not published",
           "refId": "B"
         },
@@ -1698,7 +1698,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(fitops_member_logins_total{result=\"failed\"}[15m]))",
+          "expr": "sum(increase(fitops_member_logins_total{result=\"failed\"}[15m])) or vector(0)",
           "legendFormat": "failed logins",
           "refId": "C"
         }
