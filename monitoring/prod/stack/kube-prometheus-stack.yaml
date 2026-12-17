@@ -98,19 +98,11 @@ spec:
       persistence: { enabled: false }   # dashboards and the data source come from Git; nothing to keep
       testFramework: { enabled: false }
       defaultDashboardsTimezone: browser
-      env:
-        GOMEMLIMIT: "200MiB"              # Go frees memory sooner (soft target, below the 384Mi limit)
       grafana.ini:
         analytics: { check_for_updates: false, reporting_enabled: false }
         security: { disable_gravatar: true }
         users: { allow_sign_up: false }
-        plugins: { preinstall_disabled: true }   # don't download extra "app" plugins at every start
       sidecar:
-        datasources:
-          # load the Prometheus data source once at pod start (init container) instead of
-          # a helper container that runs all day; it never changes without a pod restart anyway
-          initDatasources: true
-          watchMethod: LIST
         dashboards:
           # dashboards = ConfigMaps labelled grafana_dashboard: "1" (#660673, from Git)
           folderAnnotation: grafana_folder
