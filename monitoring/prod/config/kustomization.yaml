@@ -6,3 +6,4 @@ resources:
   - data-exporters.yaml
   - service-monitors.yaml
   - traefik-podmonitor.yaml
+  - dashboards

@@ -1,0 +1,25 @@
+# Grafana dashboards as code (#660673). Each JSON file becomes a ConfigMap labelled
+# grafana_dashboard: "1"; Grafana's sidecar container watches for that label and loads the
+# dashboard into the "FitOps" folder within about a minute. Edit the JSON in Git, not in Grafana
+# (UI changes are not saved: allowUiUpdates is false).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+generatorOptions:
+  disableNameSuffixHash: true      # stable names, so Flux updates the same ConfigMap in place
+  labels:
+    grafana_dashboard: "1"
+    app.kubernetes.io/part-of: fitops
+  annotations:
+    grafana_folder: FitOps
+configMapGenerator:
+  - name: dashboard-fitops-services
+    files: [fitops-services.json]
+  - name: dashboard-fitops-slo
+    files: [fitops-slo.json]
+  - name: dashboard-fitops-cluster
+    files: [fitops-cluster.json]
+  - name: dashboard-fitops-postgres
+    files: [fitops-postgres.json]
+  - name: dashboard-fitops-redis
+    files: [fitops-redis.json]
