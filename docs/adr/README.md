@@ -29,3 +29,4 @@ One file per decision: problem, options, decision, why, consequences. New record
 | [DR-23](0023-ci-aws-access.md) | Jenkins reaches AWS through a CI user that can only assume role-ci | Accepted |
 | [DR-24](0024-trivy-gate.md) | Trivy gate: block HIGH/CRITICAL findings that have a fix | Accepted |
 | [DR-25](0025-release-by-digest-through-git.md) | Releases: one image, pinned by digest in Git, DEV then PROD after approval | Accepted |
+| [DR-29](0029-ci-tool-jenkins.md) | CI tool: Jenkins | Accepted |
