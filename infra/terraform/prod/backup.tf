@@ -207,7 +207,7 @@ resource "aws_scheduler_schedule" "snapshot" {
   name        = "${local.prefix}-schedule-snapshot"
   group_name  = aws_scheduler_schedule_group.main.name
   description = "Daily root-disk snapshot at 19:00 Dhaka on working days, after the 18:45 pg_dump"
-  state       = var.schedules_enabled ? "ENABLED" : "DISABLED"
+  state       = var.snapshot_enabled && var.schedules_enabled ? "ENABLED" : "DISABLED"
 
   schedule_expression          = "cron(0 19 ? * MON-FRI *)"
   schedule_expression_timezone = "Asia/Dhaka"
@@ -234,4 +234,10 @@ output "backups" {
     dumps       = "s3://${local.backup_bucket}/postgres/"
     snapshot    = "${aws_lambda_function.snapshot.function_name} ${aws_scheduler_schedule.snapshot.schedule_expression} ${aws_scheduler_schedule.snapshot.state}"
   }
+}
+
+variable "snapshot_enabled" {
+  description = "Daily root-disk snapshot. Off: the academy ISOLATION policy denies ec2:CreateSnapshot to trainees (EC2NotMineEC2). Turn on if that changes."
+  type        = bool
+  default     = false
 }
