@@ -825,3 +825,53 @@ Never leave `apps` suspended: check with `flux get kustomizations` that `apps` s
 | Services: `no pg_hba.conf entry` / `database "postgres" does not exist` | PostgreSQL first setup was interrupted | reset the empty volume: suspend `apps`, scale postgres to 0, delete PVC `data-postgres-0`, resume |
 | Server did not start in the morning | holiday switch on, or the start failed | `bash scripts/schedule-history.sh`; start by hand |
 | Generator job failed | FitOps not up yet at that hour | `kubectl -n fitops-prod logs job/<name>`; the next hour runs again |
+
+<!-- Paste these two sections into docs/06-runbook.md after 4.14, and set the version to v1.7. Then delete this file. -->
+
+### 4.15 Backups and restore
+
+| What | Where | When | Kept |
+| --- | --- | --- | --- |
+| `pg_dump -Fc` of `members_db`, `billing_db`, `classes_db` + `globals.sql` (users, no passwords) + `SHA256SUMS` | `s3://trainee-30251-fitops-s3-backup/postgres/<YYYY-MM-DD>/` | CronJob `postgres-backup`, 18:45 Dhaka, Mon–Fri | 14 days (bucket lifecycle) |
+| Snapshot of the root disk `trainee-30251-fitops-ebs-root-01` | EC2 snapshots, tag `Name=trainee-30251-fitops-snap-root` | DLM, daily 19:00–20:00 Dhaka | last 3 |
+
+Check (laptop, Git Bash, `AWS_PROFILE=fitops`):
+
+```bash
+aws s3 ls s3://trainee-30251-fitops-s3-backup/postgres/ --recursive | tail -8
+aws ec2 describe-snapshots --owner-ids self --filters Name=tag:Owner,Values=trainee-30251 \
+  --query "Snapshots[].[SnapshotId,StartTime,State,VolumeSize]" --output table
+```
+
+Run a backup now (SSM shell on PROD, `export KUBECONFIG=/etc/rancher/k3s/k3s.yaml`):
+
+```bash
+kubectl -n fitops-prod create job --from=cronjob/postgres-backup postgres-backup-manual-$(date +%H%M)
+kubectl -n fitops-prod logs -f job/postgres-backup-manual-<HHMM> -c upload
+```
+
+Restore one database (outline; tested and written out step by step in Week 4):
+1. Stop the service that uses it: `kubectl -n fitops-prod scale deploy <service> --replicas=0`.
+2. Copy the dump into the postgres pod (download with role-backup in a one-off AWS CLI pod, then `kubectl cp`).
+3. `pg_restore --clean --if-exists -d <db> /tmp/<db>.dump` inside the postgres pod as user `postgres`.
+4. Scale the service back to 2 and check `/api/...` and the dashboards.
+
+Whole disk lost: create a volume from the newest snapshot in the same Availability Zone, stop the server, swap the root volume, start (or rebuild with Terraform and restore the dumps).
+
+If the backup job fails: `kubectl -n fitops-prod get jobs -l app=postgres-backup`, then the logs of `dump` (database, password) or `upload` (role, bucket). An `AccessDenied` in `upload` means role-backup or the node role's `sts:AssumeRole` is missing (`infra/terraform/prod/backup.tf`).
+
+### 4.16 CloudWatch and the outside probe
+
+| What | Name |
+| --- | --- |
+| Agent (on the host, not in Kubernetes) | installed once with `scripts/install-cw-agent.sh` in the SSM shell (trainees may not create SSM associations; user-data must not change, DR-22); starts by itself on every boot; settings in parameter `/trainee-30251/fitops/cloudwatch-agent-config` |
+| Log groups (7 days) | `/trainee-30251/fitops/syslog`, `/cloud-init`, `/containers`; `/aws/lambda/trainee-30251-fitops-lambda-probe` |
+| Metrics | `FitOps/Host`: `mem_used_percent`, `swap_used_percent`, `disk_used_percent`; `FitOps/Probe`: `Up` (site, api, all), `LatencyMs` |
+| Alarms → SNS e-mail | `-alarm-disk` (> 80 %), `-alarm-memory` (> 90 % for 15 min), `-alarm-status-system` (auto recover), `-alarm-status-instance` (auto reboot), `-alarm-probe` (down 10 min) |
+| Probe | Lambda `trainee-30251-fitops-lambda-probe`, every 5 min Mon–Fri 08:00–19:25 Dhaka; off when `holiday = true` or `probe_enabled = false` |
+
+Agent status (SSM shell): `systemctl status amazon-cloudwatch-agent --no-pager`. Change the agent config: edit `local.cw_agent_config` in `observability.tf`, apply, then run `scripts/install-cw-agent.sh` again in the SSM shell (it only reloads the settings). After a new server is built: run the script once.
+
+Probe alarm e-mail: open the site from your phone; check `aws lambda invoke --function-name trainee-30251-fitops-lambda-probe out.json && cat out.json`, then the log group. A stopped server in service hours means the morning start failed: start it as in the start/stop section.
+
+Working late after 19:25: the probe skips by itself; no alarm. Holiday: set `holiday = true` as before; it also pauses the probe.
