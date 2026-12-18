@@ -1,36 +1,70 @@
-# FitOps AWS cost log (trainee-30251)
+# FitOps cost log
 
-How measured: AWS Cost Explorer, UnblendedCost, filtered by tag Owner=trainee-30251.
-Costs without that tag (for example data transfer, public IPv4) are not included, so the real total can be slightly higher.
-Cost data arrives 8–24 h late; the last day is usually incomplete.
+What FitOps costs on AWS, measured with Cost Explorer. The account is **shared** with other trainees, so every query filters on the tag **`Owner=trainee-30251`**. The full Cost Report follows on 23 Dec (#660694).
 
-Command:
+## How the numbers are taken
 
-    aws ce get-cost-and-usage --region us-east-1 --time-period Start=2026-12-01,End=<tomorrow> \
-      --granularity DAILY --metrics UnblendedCost \
-      --filter '{"Tags":{"Key":"Owner","Values":["trainee-30251"]}}'
+Laptop, Git Bash (Cost Explorer only answers in `us-east-1`; data lags about one day):
 
-## Month to date (checked Mon 14 Dec 2026, 16:45)
+```bash
+export AWS_PROFILE=fitops MSYS_NO_PATHCONV=1
+F='{"Tags":{"Key":"Owner","Values":["trainee-30251"]}}'
+END=$(date -d tomorrow +%F)
 
-| Service | USD |
-| --- | --- |
-| EC2 - Other (EBS volume) | 0.298 |
-| EC2 - Compute (t3a.medium) | 0.198 |
-| ECR | 0.003 |
-| S3 | 0.001 |
-| SNS, EventBridge Scheduler | 0.000 |
-| **Total** | **0.500** |
+# per day
+aws ce get-cost-and-usage --region us-east-1 --time-period Start=2026-12-01,End=$END \
+  --granularity DAILY --metrics UnblendedCost --filter "$F" \
+  --query 'ResultsByTime[].[TimePeriod.Start,Total.UnblendedCost.Amount]' --output text
 
-## Per day
+# per service
+aws ce get-cost-and-usage --region us-east-1 --time-period Start=2026-12-01,End=$END \
+  --granularity MONTHLY --metrics UnblendedCost --filter "$F" \
+  --group-by Type=DIMENSION,Key=SERVICE \
+  --query 'ResultsByTime[0].Groups[].[Keys[0],Metrics.UnblendedCost.Amount]' --output text
+```
 
-| Date | USD | What was running |
+**Limit of this method:** only costs that carry the `Owner` tag are counted. Charges AWS doesn't tag per resource, such as the public IPv4 address (about $0.005 per hour while PROD runs) and data transfer, are not in these numbers. Their size is checked in the Cost Report.
+
+## Entries
+
+### 13 Dec 2026 (#660694)
+
+- **About $0.50** from 1 to 13 Dec: EBS disk about $0.30, EC2 about $0.20, ECR and S3 almost nothing.
+- Running day: $0.16–0.19. Stopped weekend day: $0.06–0.09 (only the disk). The start/stop schedule saves money.
+
+### 18 Dec 2026, for Checkpoint 3 (#660694)
+
+**Total 1–17 Dec: $1.77**
+
+Per service:
+
+| Service | Cost (USD) | What it is |
 | --- | --- | --- |
-| 01–03 Dec | 0.000 | nothing yet |
-| 04 Dec | 0.0001 | S3 data-raw test |
-| 05–07 Dec | 0.000 | weekend, nothing |
-| 08–09 Dec | 0.0004 | bootstrap: S3, ECR, SNS |
-| 10 Dec | 0.160 | PROD built, destroyed and rebuilt |
-| 11 Dec | 0.187 | PROD running; schedule and generator added |
-| 12 Dec | 0.089 | weekend: server stopped, disk only |
-| 13 Dec | 0.063 | weekend: server stopped, disk only |
-| 14 Dec | not in yet | arrives within 24 h |
+| EC2 compute | 1.02 | The t3a.medium server, only while it runs (07:45–19:30 on working days) |
+| EC2 - Other | 0.74 | Mostly the 30 GB gp3 disk, paid every day, also when stopped |
+| ECR | 0.01 | Image storage (8 repositories) |
+| S3 | 0.001 | State and data buckets |
+| SNS, EventBridge Scheduler | 0.00 | Alert e-mails and the start/stop schedule (free at this volume) |
+
+Per day:
+
+| Date | Cost (USD) | Server |
+| --- | --- | --- |
+| 1–9 Dec | 0.0004 | not built yet (ECR, S3 only) |
+| Thu 10 Dec | 0.16 | first build, part of the day |
+| Fri 11 Dec | 0.19 | part of the day |
+| Sat 12 Dec | 0.09 | stopped (disk only) |
+| Sun 13 Dec | 0.09 | stopped |
+| Mon 14 Dec | 0.38 | full working day |
+| Tue 15 Dec | 0.38 | full working day |
+| Wed 16 Dec | 0.09 | stopped (Victory Day) |
+| Thu 17 Dec | 0.40 | full working day |
+
+**What it shows:**
+
+- **A full working day costs about $0.38:** server about $0.29 (about 11.75 hours) plus the disk about $0.09.
+- **A stopped day costs about $0.09**, for the disk only. Without the schedule, every day would cost about $0.68 (24 h). The schedule saves more than half.
+- The rise from about $0.18 per day (10–11 Dec) to $0.38 is because those were part days. The hourly price did not change.
+- Monitoring (17 Dec) and the Jenkins pipeline added **no AWS cost**: monitoring runs on the same server, and Jenkins runs in the DEV VM on the laptop.
+
+**Forecast to handover (29 Dec):** 7 more working days × $0.38 + 5 stopped days × $0.09 ≈ **$3.10**, so about **$5 in total** for the whole project, plus the untagged items above. Everything is destroyed at handover.
