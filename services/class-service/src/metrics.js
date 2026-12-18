@@ -1,4 +1,4 @@
-// Checkpoint 3 rehearsal release (#660677)
+// Checkpoint 3 rehearsal release 2 (#660677)
 import client from 'prom-client';
 import { log } from './logger.js';
 
