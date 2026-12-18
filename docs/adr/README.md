@@ -30,3 +30,4 @@ One file per decision: problem, options, decision, why, consequences. New record
 | [DR-24](0024-trivy-gate.md) | Trivy gate: block HIGH/CRITICAL findings that have a fix | Accepted |
 | [DR-25](0025-release-by-digest-through-git.md) | Releases: one image, pinned by digest in Git, DEV then PROD after approval | Accepted |
 | [DR-29](0029-ci-tool-jenkins.md) | CI tool: Jenkins | Accepted |
+| [DR-30](0030-backups.md) | Backups: pg_dump to S3 plus a daily disk snapshot | Accepted |

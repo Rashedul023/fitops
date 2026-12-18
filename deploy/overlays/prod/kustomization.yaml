@@ -11,6 +11,7 @@ resources:
   - secret-store.yaml
   - external-secret.yaml
   - generator-cronjob.yaml
+  - backup-cronjob.yaml
   - hpa.yaml                       # class-service 2-4 pods on CPU (#660670)
 # ECR names follow the AWS guideline: trainee-30251-fitops-ecr-<service>.
 # scripts/push-images.sh replaces each "newTag"/"digest" line with the pushed image's digest.

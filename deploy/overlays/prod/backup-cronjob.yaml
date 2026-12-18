@@ -1,0 +1,120 @@
+# PostgreSQL backup (#660680, DR-30), PROD only.
+# Every working evening at 18:45 Dhaka (before the 19:30 stop and the 19:00 disk snapshot):
+#   1. init container "dump" (postgres:17-alpine): pg_dump -Fc of members_db, billing_db,
+#      classes_db and the roles (without passwords) into a temporary folder;
+#   2. container "upload" (AWS CLI): switches to role-backup and copies the files to
+#      s3://trainee-30251-fitops-s3-backup/postgres/<date>/.
+# Credentials: none stored. The pod reads the node role from the instance metadata (IMDSv2, hop
+# limit 2) and assumes role-backup through the profile below. The DB password comes from the
+# existing Secret fitops-secrets. Restore steps: runbook 4.15.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backup-aws-config
+  labels: { app: postgres-backup }
+data:
+  config: |
+    [profile backup]
+    region = ap-south-1
+    role_arn = arn:aws:iam::072262450408:role/trainee-30251-fitops-role-backup
+    credential_source = Ec2InstanceMetadata
+    role_session_name = fitops-postgres-backup
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-backup
+  labels: { app: postgres-backup }
+spec:
+  schedule: "45 18 * * 1-5"
+  timeZone: Asia/Dhaka
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 1800      # server busy or just started: still run within 30 min
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 900     # a stuck run is stopped after 15 min
+      template:
+        metadata:
+          labels: { app: postgres-backup }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            seccompProfile: { type: RuntimeDefault }
+          initContainers:
+            - name: dump
+              image: postgres:17-alpine          # same major version as the server
+              securityContext:
+                runAsUser: 70                     # "postgres" user of the alpine image
+                runAsGroup: 70
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+              env:
+                - { name: PGHOST, value: postgres }
+                - { name: PGPORT, value: "5432" }
+                - { name: PGUSER, value: postgres }
+                - name: PGPASSWORD
+                  valueFrom: { secretKeyRef: { name: fitops-secrets, key: POSTGRES_PASSWORD } }
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  out=/backup/$(date +%Y-%m-%d)
+                  mkdir -p "$out"
+                  for db in members_db billing_db classes_db; do
+                    pg_dump -Fc -d "$db" -f "$out/$db.dump"
+                    echo "dumped $db: $(wc -c < "$out/$db.dump") bytes"
+                  done
+                  # users and grants; passwords left out (they are in Parameter Store)
+                  pg_dumpall --globals-only --no-role-passwords -f "$out/globals.sql"
+                  echo "dumped globals: $(wc -c < "$out/globals.sql") bytes"
+                  (cd "$out" && sha256sum *.dump globals.sql > SHA256SUMS)
+              resources:
+                requests: { cpu: 50m, memory: 32Mi }
+                limits:   { memory: 128Mi }
+              volumeMounts:
+                - { name: backup, mountPath: /backup }
+          containers:
+            - name: upload
+              image: public.ecr.aws/aws-cli/aws-cli:2.22.0   # AWS public gallery: no Docker Hub limits
+              securityContext:
+                runAsUser: 10001
+                runAsGroup: 10001
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+              env:
+                - { name: HOME, value: /tmp }                       # AWS CLI cache
+                - { name: AWS_CONFIG_FILE, value: /etc/aws/config }
+                - { name: AWS_PROFILE, value: backup }
+                - { name: BUCKET, value: trainee-30251-fitops-s3-backup }
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  echo "AWS identity: $(aws sts get-caller-identity --query Arn --output text)"
+                  for dir in /backup/*/; do
+                    day=$(basename "$dir")
+                    aws s3 cp "$dir" "s3://$BUCKET/postgres/$day/" --recursive --sse AES256 --only-show-errors
+                    echo "uploaded to s3://$BUCKET/postgres/$day/:"
+                    aws s3 ls "s3://$BUCKET/postgres/$day/"
+                  done
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits:   { memory: 256Mi }
+              volumeMounts:
+                - { name: backup, mountPath: /backup, readOnly: true }
+                - { name: tmp, mountPath: /tmp }
+                - { name: aws-config, mountPath: /etc/aws, readOnly: true }
+          volumes:
+            - name: backup
+              emptyDir: { sizeLimit: 1Gi }
+            - name: tmp
+              emptyDir: { sizeLimit: 64Mi }
+            - name: aws-config
+              configMap: { name: backup-aws-config }
