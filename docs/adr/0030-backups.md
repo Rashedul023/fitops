@@ -18,3 +18,5 @@
 **Why.** Dumps are small, portable between servers and PostgreSQL versions, and let me restore one database. The snapshot covers everything else on the disk (Prometheus data, k3s state). Both run without me and cost a few cents.
 
 **Consequences.** Up to one working day of data can be lost (accepted for this project). Restore steps are in runbook 4.15 and are tested in Week 4. In Week 4 the rebuild (`terraform apply` from nothing) is extended to restore the latest dump. Passwords are not in the dumps: they come from Parameter Store when the users are recreated.
+
+**Update (18 Dec).** The academy ISOLATION policy denies `ec2:CreateSnapshot` to trainees (statement `EC2NotMineEC2`: a new snapshot has no Owner tag yet, so it never counts as "mine"), and the permissions boundary gives roles no snapshot permission. The snapshot Lambda stays in code with its schedule off (`snapshot_enabled = false`). The daily pg_dump in S3 is the backup. I asked the instructor whether snapshots should be allowed.
