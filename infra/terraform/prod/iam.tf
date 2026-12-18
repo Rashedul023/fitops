@@ -87,7 +87,6 @@ data "aws_iam_policy_document" "node" {
     sid     = "OwnDataBuckets"
     actions = ["s3:ListBucket", "s3:GetBucketLocation"]
     resources = [
-      "arn:aws:s3:::${local.prefix}-s3-backup",
       "arn:aws:s3:::${local.prefix}-s3-data-raw",
     ]
   }
@@ -95,7 +94,6 @@ data "aws_iam_policy_document" "node" {
     sid     = "OwnDataObjects"
     actions = ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"]
     resources = [
-      "arn:aws:s3:::${local.prefix}-s3-backup/*",
       "arn:aws:s3:::${local.prefix}-s3-data-raw/*",
     ]
   }
