@@ -64,7 +64,7 @@ def version():
 @app.get("/api/plans")
 def list_plans():
     with pool.connection() as conn:
-        return conn.execute("SELECT * FROM plans ORDER BY duration_days").fetchall()
+        return conn.execute("SELECT * FROM plan ORDER BY duration_days").fetchall()
 
 
 @app.post("/api/subscriptions", status_code=201)
