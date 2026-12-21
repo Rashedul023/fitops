@@ -12,6 +12,7 @@ resources:
   - external-secret.yaml
   - generator-cronjob.yaml
   - backup-cronjob.yaml
+  - export-cronjob.yaml            # daily export to S3 raw and Databricks (#660684)
   - hpa.yaml                       # class-service 2-4 pods on CPU (#660670)
 # ECR names follow the AWS guideline: trainee-30251-fitops-ecr-<service>.
 # scripts/push-images.sh replaces each "newTag"/"digest" line with the pushed image's digest.
@@ -34,6 +35,9 @@ images:
   - name: fitops/generator
     newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-generator
     digest: sha256:5a2a382d7fbd6ccac156543a9c635825f115494a0af238d47623d0b3c78e5423
+  - name: fitops/exporter
+    newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-exporter
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000   # replaced by ci/promote.sh on the first release
 replicas:
   - { name: member-service,       count: 2 }
   - { name: membership-service,   count: 2 }
