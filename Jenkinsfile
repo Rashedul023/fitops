@@ -1,6 +1,6 @@
 // FitOps CI/CD (#660666, #660668, #660669). One job per branch (dev/jenkins/casc.yaml).
 //
-// Every branch:  changed images -> unit tests -> build once (tag = git SHA) -> Trivy gate
+// Every branch:  changed images -> secret scan -> unit tests -> build once (tag = git SHA) -> Trivy gate (vulns + secrets)
 // main only:     push to ECR (role-ci) -> pin DEV to the pushed digests in Git -> verify DEV
 //                -> wait for approval -> pin PROD to the SAME digests in Git -> verify PROD
 // Flux deploys from Git in both environments; Jenkins never runs kubectl against PROD (DR-25).
@@ -43,6 +43,10 @@ pipeline {
             }
             echo "Images in this build: ${env.BUILD_LIST ?: '(none: nothing to build)'}"
           }
+        }
+
+        stage('Secret scan') {
+          steps { sh 'bash ci/secret-scan.sh' }     // every branch, even with nothing to build (CP3 3.4)
         }
 
         stage('Unit tests') {
