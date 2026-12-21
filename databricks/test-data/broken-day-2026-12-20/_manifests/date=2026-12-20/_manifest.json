@@ -1,0 +1,42 @@
+{
+  "run_date": "2026-12-20",
+  "note": "TEST DATA: a deliberately broken day to prove the data checks fail the job",
+  "tables": {
+    "members": {
+      "file": "members/date=2026-12-20/members.jsonl",
+      "rows": 1,
+      "sha256": "9aa26f904f21f380e4a61cb67ff05246f311e53ec7609260438848b779852263"
+    },
+    "plans": {
+      "file": "plans/date=2026-12-20/plans.jsonl",
+      "rows": 1,
+      "sha256": "2dddad4d0f41db7ed99dc69fcbe5b2d2b6f53b462e695d6b328c287f1f1f1b26"
+    },
+    "subscriptions": {
+      "file": "subscriptions/date=2026-12-20/subscriptions.jsonl",
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "payments": {
+      "file": "payments/date=2026-12-20/payments.jsonl",
+      "rows": 2,
+      "sha256": "1d861c51e82ede0c655b242627bc0747bfd955e11ef986bf517e614a86461453",
+      "by_status": {
+        "succeeded": {
+          "count": 2,
+          "amount": "5000.00"
+        }
+      }
+    },
+    "sessions": {
+      "file": "sessions/date=2026-12-20/sessions.jsonl",
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "bookings": {
+      "file": "bookings/date=2026-12-20/bookings.jsonl",
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
