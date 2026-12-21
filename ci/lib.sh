@@ -2,12 +2,13 @@
 # Shared by the ci/*.sh scripts (sourced, not run).
 
 # Every image the pipeline knows, and where its Dockerfile is
-ALL_IMAGES="member-service membership-service class-service notification-service frontend generator"
+ALL_IMAGES="member-service membership-service class-service notification-service frontend generator exporter"
 
 context_of() {
   case "$1" in
     frontend)  echo frontend ;;
     generator) echo tools/generator ;;
+    exporter)  echo tools/exporter ;;
     member-service|membership-service|class-service|notification-service) echo "services/$1" ;;
     *) echo "unknown image: $1 (known: $ALL_IMAGES)" >&2; return 1 ;;
   esac

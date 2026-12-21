@@ -1,0 +1,149 @@
+# Daily export (#660684, BR-08), PROD only.
+# 1. Job "exporter-db-user": creates the read-only database user exporter_user (idempotent;
+#    re-runs by itself after a full rebuild). Members: only id, created_at, updated_at.
+# 2. CronJob "daily-export": every working day at 18:30 Dhaka (after the generator's last run at
+#    18:00, before the backup at 18:45 and the stop at 19:30) the exporter image sends the day's
+#    changed rows to S3 raw and the Databricks volume, then starts the Databricks job.
+# Credentials: none stored. AWS: node role from the instance metadata, then role-exporter (profile
+# below). Databricks host and token: Parameter Store, read through role-exporter. DB password:
+# Secret fitops-secrets (EXPORTER_DB_PASSWORD, from Parameter Store through External Secrets).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: exporter-aws-config
+  labels: { app: daily-export }
+data:
+  config: |
+    [profile exporter]
+    region = ap-south-1
+    role_arn = arn:aws:iam::072262450408:role/trainee-30251-fitops-role-exporter
+    credential_source = Ec2InstanceMetadata
+    role_session_name = fitops-daily-export
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: exporter-db-user
+  labels: { app: daily-export }
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: enabled   # a Job cannot be changed in place: Flux recreates it
+spec:
+  backoffLimit: 6                 # fresh rebuild: retries until the services have created their tables
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels: { app: daily-export }
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: grant
+          image: postgres:17-alpine          # same image as the server, for psql
+          securityContext:
+            runAsUser: 70
+            runAsGroup: 70
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          env:
+            - { name: PGHOST, value: postgres }
+            - { name: PGPORT, value: "5432" }
+            - { name: PGUSER, value: postgres }
+            - { name: HOME, value: /tmp }
+            - name: PGPASSWORD
+              valueFrom: { secretKeyRef: { name: fitops-secrets, key: POSTGRES_PASSWORD } }
+            - name: EXPORTER_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: fitops-secrets, key: EXPORTER_DB_PASSWORD } }
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              # the login role (created once, password always set from the Secret), read-only by default
+              psql -v ON_ERROR_STOP=1 -d postgres -v pw="$EXPORTER_DB_PASSWORD" <<'SQL'
+              SELECT 'CREATE ROLE exporter_user LOGIN'
+               WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'exporter_user')\gexec
+              ALTER ROLE exporter_user WITH LOGIN PASSWORD :'pw' CONNECTION LIMIT 3;
+              ALTER ROLE exporter_user SET default_transaction_read_only = on;
+              GRANT CONNECT ON DATABASE members_db, billing_db, classes_db TO exporter_user;
+              SQL
+              # SELECT only on what the report needs; members: id and dates only, never personal data
+              psql -v ON_ERROR_STOP=1 -d members_db -c "GRANT SELECT (id, created_at, updated_at) ON members TO exporter_user"
+              psql -v ON_ERROR_STOP=1 -d billing_db -c "GRANT SELECT ON plans, subscriptions, payments TO exporter_user"
+              psql -v ON_ERROR_STOP=1 -d classes_db -c "GRANT SELECT ON sessions, bookings TO exporter_user"
+              echo "exporter_user ready: read-only, members limited to id, created_at, updated_at"
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits:   { memory: 64Mi }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 16Mi }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: daily-export
+  labels: { app: daily-export }
+spec:
+  schedule: "30 18 * * 1-5"
+  timeZone: Asia/Dhaka
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 1800      # server busy or just started: still run within 30 min
+  successfulJobsHistoryLimit: 5
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata:
+      labels: { app: daily-export }  # so "kubectl get jobs -l app=daily-export" lists every run
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 900     # a stuck run is stopped after 15 min
+      template:
+        metadata:
+          labels: { app: daily-export }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          imagePullSecrets: [{ name: ecr-pull }]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: exporter
+              image: fitops/exporter
+              env:
+                - { name: PGHOST, value: postgres }
+                - { name: PGPORT, value: "5432" }
+                - { name: PGUSER, value: exporter_user }
+                - { name: PGCONNECT_TIMEOUT, value: "10" }
+                - name: PGPASSWORD
+                  valueFrom: { secretKeyRef: { name: fitops-secrets, key: EXPORTER_DB_PASSWORD } }
+                - { name: BUCKET, value: trainee-30251-fitops-s3-data-raw }
+                - { name: AWS_CONFIG_FILE, value: /etc/aws/config }
+                - { name: AWS_PROFILE, value: exporter }
+                - { name: AWS_DEFAULT_REGION, value: ap-south-1 }
+                - { name: DATABRICKS_HOST_PARAM, value: /trainee-30251/fitops/databricks-host }
+                - { name: DATABRICKS_TOKEN_PARAM, value: /trainee-30251/fitops/databricks-token }
+                - { name: VOLUME_PATH, value: /Volumes/workspace/fitops_raw/landing }   # Day 4 volume (#659849)
+                - { name: JOB_NAME, value: fitops-daily }
+                - { name: HOME, value: /tmp }
+              resources:
+                requests: { cpu: 50m, memory: 96Mi }
+                limits:   { memory: 256Mi }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+              volumeMounts:
+                - { name: tmp, mountPath: /tmp }
+                - { name: aws-config, mountPath: /etc/aws, readOnly: true }
+          volumes:
+            - name: tmp
+              emptyDir: { sizeLimit: 64Mi }
+            - name: aws-config
+              configMap: { name: exporter-aws-config }

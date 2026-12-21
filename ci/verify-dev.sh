@@ -15,7 +15,7 @@ flux reconcile source git fitops -n flux-system --timeout=3m
 flux reconcile kustomization fitops-cluster -n flux-system --timeout=10m
 
 for img in "$@"; do
-  if [ "$img" = generator ]; then echo "== generator: PROD-only CronJob, not in DEV"; continue; fi
+  case "$img" in generator|exporter) echo "== $img: PROD-only CronJob, not in DEV"; continue ;; esac
   want=$(awk -v i="$img" '$1 == i {print $3}' "$DIGESTS")
   echo "== $img: wait for the rollout"
   kubectl -n "$NS" rollout status "deploy/$img" --timeout=6m
