@@ -3,6 +3,9 @@
 #   export BUNDLE_VAR_alert_email=<your e-mail>     # kept out of Git
 #   databricks bundle validate && databricks bundle deploy
 # The daily run is started by the PROD export (tools/exporter) with run_date = the day.
+include:
+  - resources/*.yml
+
 bundle:
   name: fitops
 
