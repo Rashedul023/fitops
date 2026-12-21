@@ -1,0 +1,6 @@
+resources:
+  dashboards:
+    fitops_daily_report:
+      display_name: "FitOps daily report"
+      warehouse_id: 3234aa86748ec71a
+      file_path: ../src/fitops_daily_report.lvdash.json

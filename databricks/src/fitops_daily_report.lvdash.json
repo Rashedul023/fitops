@@ -1,0 +1,1266 @@
+{
+  "datasets": [
+    {
+      "displayName": "kpis",
+      "name": "55546b5c",
+      "queryLines": [
+        "SELECT * FROM workspace.fitops_gold.daily_kpis"
+      ]
+    },
+    {
+      "displayName": "latest_day",
+      "name": "f5687d30",
+      "queryLines": [
+        "SELECT * FROM workspace.fitops_gold.daily_kpis WHERE date = (SELECT max(date) FROM workspace.fitops_gold.daily_kpis)"
+      ]
+    },
+    {
+      "displayName": "revenue_by_plan",
+      "name": "8996615f",
+      "queryLines": [
+        "SELECT * FROM workspace.fitops_gold.revenue_by_plan"
+      ]
+    },
+    {
+      "displayName": "classes",
+      "name": "af71f652",
+      "queryLines": [
+        "SELECT * FROM workspace.fitops_gold.class_utilisation"
+      ]
+    },
+    {
+      "displayName": "checks",
+      "name": "da819aa6",
+      "queryLines": [
+        "SELECT run_date, count(*) AS checks, count_if(ok) AS passed, count(*) - count_if(ok) AS failed FROM workspace.fitops_bronze.check_results GROUP BY run_date"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "displayName": "Daily report",
+      "layout": [
+        {
+          "position": {
+            "height": 3,
+            "width": 8,
+            "x": 0,
+            "y": 0
+          },
+          "widget": {
+            "name": "header",
+            "spec": {
+              "encodings": {
+                "text": {
+                  "fields": [],
+                  "lines": [
+                    "# FitOps · Daily business report\n",
+                    "\n",
+                    "*Gym activity from the daily export — updated every working day 18:30, Dhaka time. No personal data.*"
+                  ]
+                }
+              },
+              "version": 1,
+              "widgetType": "text"
+            }
+          }
+        },
+        {
+          "position": {
+            "height": 3,
+            "width": 4,
+            "x": 8,
+            "y": 0
+          },
+          "widget": {
+            "name": "date_range_filter",
+            "queries": [
+              {
+                "name": "dashboards/01f1fd2bfe6a17b3ab4920bd53ba9262/datasets/01f1fd2c142112949ab7556c7c5fd6df_date",
+                "query": {
+                  "datasetName": "55546b5c",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "expression": "`date`",
+                      "name": "date"
+                    },
+                    {
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)",
+                      "name": "date_associativity"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "dashboards/01f1fd2bfe6a17b3ab4920bd53ba9262/datasets/01f1fd2c2b9e118aa1a2e197acba7737_date",
+                "query": {
+                  "datasetName": "f5687d30",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "expression": "`date`",
+                      "name": "date"
+                    },
+                    {
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)",
+                      "name": "date_associativity"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "dashboards/01f1fd2bfe6a17b3ab4920bd53ba9262/datasets/01f1fd2c41261f7eb14491a95eebdc0d_date",
+                "query": {
+                  "datasetName": "8996615f",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "expression": "`date`",
+                      "name": "date"
+                    },
+                    {
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)",
+                      "name": "date_associativity"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "dashboards/01f1fd2bfe6a17b3ab4920bd53ba9262/datasets/01f1fd2c4b1015ac97227e9f967c7c5f_date",
+                "query": {
+                  "datasetName": "af71f652",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "expression": "`date`",
+                      "name": "date"
+                    },
+                    {
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)",
+                      "name": "date_associativity"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "dashboards/01f1fd2bfe6a17b3ab4920bd53ba9262/datasets/01f1fd2c59cc104c8bedcce181b96471_run_date",
+                "query": {
+                  "datasetName": "da819aa6",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "expression": "`run_date`",
+                      "name": "run_date"
+                    },
+                    {
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)",
+                      "name": "run_date_associativity"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "date",
+                    "queryName": "dashboards/01f1fd2bfe6a17b3ab4920bd53ba9262/datasets/01f1fd2c142112949ab7556c7c5fd6df_date"
+                  },
+                  {
+                    "fieldName": "date",
+                    "queryName": "dashboards/01f1fd2bfe6a17b3ab4920bd53ba9262/datasets/01f1fd2c2b9e118aa1a2e197acba7737_date"
+                  },
+                  {
+                    "fieldName": "date",
+                    "queryName": "dashboards/01f1fd2bfe6a17b3ab4920bd53ba9262/datasets/01f1fd2c41261f7eb14491a95eebdc0d_date"
+                  },
+                  {
+                    "fieldName": "date",
+                    "queryName": "dashboards/01f1fd2bfe6a17b3ab4920bd53ba9262/datasets/01f1fd2c4b1015ac97227e9f967c7c5f_date"
+                  },
+                  {
+                    "fieldName": "run_date",
+                    "queryName": "dashboards/01f1fd2bfe6a17b3ab4920bd53ba9262/datasets/01f1fd2c59cc104c8bedcce181b96471_run_date"
+                  }
+                ]
+              },
+              "frame": {
+                "description": "Narrows every widget to the selected dates",
+                "showDescription": true,
+                "showTitle": true,
+                "title": "Date range"
+              },
+              "version": 2,
+              "widgetType": "filter-date-range-picker"
+            }
+          }
+        },
+        {
+          "position": {
+            "height": 3,
+            "width": 3,
+            "x": 0,
+            "y": 3
+          },
+          "widget": {
+            "name": "counter_revenue_today",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "f5687d30",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "expression": "SUM(`revenue_bdt`)",
+                      "name": "sum(revenue_bdt)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "data": {
+                "queryName": "main_query"
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(revenue_bdt)",
+                  "format": {
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "places": 0,
+                      "type": "exact"
+                    },
+                    "type": "number-plain"
+                  },
+                  "formatTemplate": "{{ @formatted }} BDT"
+                }
+              },
+              "frame": {
+                "description": "Total revenue on the latest export day",
+                "showDescription": true,
+                "showTitle": true,
+                "title": "Revenue today"
+              },
+              "sparkChart": {
+                "hide": true
+              },
+              "version": 2,
+              "widgetType": "counter"
+            }
+          }
+        },
+        {
+          "position": {
+            "height": 3,
+            "width": 3,
+            "x": 3,
+            "y": 3
+          },
+          "widget": {
+            "name": "counter_new_members",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "f5687d30",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "expression": "SUM(`new_members`)",
+                      "name": "sum(new_members)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "data": {
+                "queryName": "main_query"
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(new_members)",
+                  "format": {
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "places": 0,
+                      "type": "exact"
+                    },
+                    "type": "number-plain"
+                  }
+                }
+              },
+              "frame": {
+                "description": "New members signed up on the latest export day",
+                "showDescription": true,
+                "showTitle": true,
+                "title": "New members today"
+              },
+              "sparkChart": {
+                "hide": true
+              },
+              "version": 2,
+              "widgetType": "counter"
+            }
+          }
+        },
+        {
+          "position": {
+            "height": 3,
+            "width": 3,
+            "x": 6,
+            "y": 3
+          },
+          "widget": {
+            "name": "counter_active_memberships",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "f5687d30",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "expression": "SUM(`active_memberships`)",
+                      "name": "sum(active_memberships)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "data": {
+                "queryName": "main_query"
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(active_memberships)",
+                  "format": {
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "places": 0,
+                      "type": "exact"
+                    },
+                    "type": "number-plain"
+                  }
+                }
+              },
+              "frame": {
+                "description": "Memberships active as of the latest export day",
+                "showDescription": true,
+                "showTitle": true,
+                "title": "Active memberships"
+              },
+              "sparkChart": {
+                "hide": true
+              },
+              "version": 2,
+              "widgetType": "counter"
+            }
+          }
+        },
+        {
+          "position": {
+            "height": 3,
+            "width": 3,
+            "x": 9,
+            "y": 3
+          },
+          "widget": {
+            "name": "counter_payments",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "f5687d30",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "expression": "SUM(`payments`)",
+                      "name": "sum(payments)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "data": {
+                "queryName": "main_query"
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(payments)",
+                  "format": {
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "places": 0,
+                      "type": "exact"
+                    },
+                    "type": "number-plain"
+                  }
+                }
+              },
+              "frame": {
+                "description": "Payments recorded on the latest export day",
+                "showDescription": true,
+                "showTitle": true,
+                "title": "Payments today"
+              },
+              "sparkChart": {
+                "hide": true
+              },
+              "version": 2,
+              "widgetType": "counter"
+            }
+          }
+        },
+        {
+          "position": {
+            "height": 6,
+            "width": 12,
+            "x": 0,
+            "y": 6
+          },
+          "widget": {
+            "name": "revenue_per_day",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "55546b5c",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "name": "$date_levels",
+                      "variable": "date_levels"
+                    },
+                    {
+                      "expression": "SUM(`revenue_bdt`)",
+                      "name": "sum(revenue_bdt)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "data": {
+                "queryName": "main_query"
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "$date_levels",
+                  "format": {
+                    "date": "locale-short-month",
+                    "type": "date"
+                  },
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "displayName": "Revenue (BDT)",
+                  "fieldName": "sum(revenue_bdt)",
+                  "format": {
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "places": 0,
+                      "type": "exact"
+                    },
+                    "type": "number-plain"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "frame": {
+                "description": "Daily revenue in BDT across the export period",
+                "showDescription": true,
+                "showTitle": true,
+                "title": "Revenue per day"
+              },
+              "mark": {
+                "colors": [
+                  "#0E7490"
+                ],
+                "lineShape": "smooth",
+                "opacity": 0.3
+              },
+              "version": 3,
+              "widgetType": "area"
+            },
+            "variables": [
+              {
+                "multiLevelDate": {
+                  "field": "date",
+                  "levels": [
+                    {
+                      "level": "monthly"
+                    },
+                    {
+                      "level": "weekly"
+                    },
+                    {
+                      "default": true,
+                      "level": "daily"
+                    }
+                  ]
+                },
+                "name": "date_levels"
+              }
+            ]
+          }
+        },
+        {
+          "position": {
+            "height": 6,
+            "width": 6,
+            "x": 0,
+            "y": 12
+          },
+          "widget": {
+            "name": "revenue_by_plan",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "8996615f",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "expression": "`plan_code`",
+                      "name": "plan_code"
+                    },
+                    {
+                      "name": "$date_levels",
+                      "variable": "date_levels"
+                    },
+                    {
+                      "expression": "SUM(`revenue_bdt`)",
+                      "name": "sum(revenue_bdt)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "data": {
+                "queryName": "main_query"
+              },
+              "encodings": {
+                "color": {
+                  "displayName": "Plan",
+                  "fieldName": "plan_code",
+                  "legend": {
+                    "position": "right"
+                  },
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "x": {
+                  "fieldName": "$date_levels",
+                  "format": {
+                    "date": "locale-short-month",
+                    "type": "date"
+                  },
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "displayName": "Revenue (BDT)",
+                  "fieldName": "sum(revenue_bdt)",
+                  "format": {
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "places": 0,
+                      "type": "exact"
+                    },
+                    "type": "number-plain"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "frame": {
+                "description": "Stacked daily revenue split by membership plan",
+                "showDescription": true,
+                "showTitle": true,
+                "title": "Revenue by plan"
+              },
+              "mark": {
+                "layout": "stack"
+              },
+              "version": 3,
+              "widgetType": "bar"
+            },
+            "variables": [
+              {
+                "multiLevelDate": {
+                  "field": "date",
+                  "levels": [
+                    {
+                      "level": "monthly"
+                    },
+                    {
+                      "level": "weekly"
+                    },
+                    {
+                      "default": true,
+                      "level": "daily"
+                    }
+                  ]
+                },
+                "name": "date_levels"
+              }
+            ]
+          }
+        },
+        {
+          "position": {
+            "height": 6,
+            "width": 6,
+            "x": 6,
+            "y": 12
+          },
+          "widget": {
+            "name": "revenue_share_by_plan",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "8996615f",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "expression": "SUM(`revenue_bdt`)",
+                      "name": "sum(revenue_bdt)"
+                    },
+                    {
+                      "expression": "`plan_name`",
+                      "name": "plan_name"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "data": {
+                "queryName": "main_query"
+              },
+              "encodings": {
+                "angle": {
+                  "displayName": "Revenue (BDT)",
+                  "fieldName": "sum(revenue_bdt)",
+                  "format": {
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "places": 1,
+                      "type": "max"
+                    },
+                    "type": "number-plain"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "displayName": "Plan",
+                  "fieldName": "plan_name",
+                  "legend": {
+                    "position": "right"
+                  },
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "frame": {
+                "description": "Share of total revenue by plan across the export period",
+                "showDescription": true,
+                "showTitle": true,
+                "title": "Revenue share by plan"
+              },
+              "version": 3,
+              "widgetType": "pie"
+            }
+          }
+        },
+        {
+          "position": {
+            "height": 5,
+            "width": 6,
+            "x": 0,
+            "y": 18
+          },
+          "widget": {
+            "name": "new_members_per_day",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "55546b5c",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "name": "$date_levels",
+                      "variable": "date_levels"
+                    },
+                    {
+                      "expression": "SUM(`new_members`)",
+                      "name": "sum(new_members)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "data": {
+                "queryName": "main_query"
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "$date_levels",
+                  "format": {
+                    "date": "locale-short-month",
+                    "type": "date"
+                  },
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "displayName": "New members",
+                  "fieldName": "sum(new_members)",
+                  "format": {
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "places": 0,
+                      "type": "exact"
+                    },
+                    "type": "number-plain"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "frame": {
+                "description": "Daily count of new member sign-ups",
+                "showDescription": true,
+                "showTitle": true,
+                "title": "New members per day"
+              },
+              "mark": {
+                "colors": [
+                  "#0E9488"
+                ],
+                "marker": {
+                  "shape": "circle"
+                }
+              },
+              "version": 3,
+              "widgetType": "line"
+            },
+            "variables": [
+              {
+                "multiLevelDate": {
+                  "field": "date",
+                  "levels": [
+                    {
+                      "level": "monthly"
+                    },
+                    {
+                      "level": "weekly"
+                    },
+                    {
+                      "default": true,
+                      "level": "daily"
+                    }
+                  ]
+                },
+                "name": "date_levels"
+              }
+            ]
+          }
+        },
+        {
+          "position": {
+            "height": 5,
+            "width": 6,
+            "x": 6,
+            "y": 18
+          },
+          "widget": {
+            "name": "bookings_per_day",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "55546b5c",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "name": "$date_levels",
+                      "variable": "date_levels"
+                    },
+                    {
+                      "expression": "SUM(`bookings`)",
+                      "name": "sum(bookings)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "data": {
+                "queryName": "main_query"
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "$date_levels",
+                  "format": {
+                    "date": "locale-short-month",
+                    "type": "date"
+                  },
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "displayName": "Bookings",
+                  "fieldName": "sum(bookings)",
+                  "format": {
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "places": 0,
+                      "type": "exact"
+                    },
+                    "type": "number-plain"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "frame": {
+                "description": "Daily class bookings count",
+                "showDescription": true,
+                "showTitle": true,
+                "title": "Bookings per day"
+              },
+              "mark": {
+                "colors": [
+                  "#0E7490"
+                ]
+              },
+              "version": 3,
+              "widgetType": "bar"
+            },
+            "variables": [
+              {
+                "multiLevelDate": {
+                  "field": "date",
+                  "levels": [
+                    {
+                      "level": "monthly"
+                    },
+                    {
+                      "level": "weekly"
+                    },
+                    {
+                      "default": true,
+                      "level": "daily"
+                    }
+                  ]
+                },
+                "name": "date_levels"
+              }
+            ]
+          }
+        },
+        {
+          "position": {
+            "height": 6,
+            "width": 6,
+            "x": 0,
+            "y": 23
+          },
+          "widget": {
+            "name": "class_fill_heatmap",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "af71f652",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "expression": "AVG(`fill_rate`)",
+                      "name": "avg(fill_rate)"
+                    },
+                    {
+                      "expression": "`slot`",
+                      "name": "slot"
+                    },
+                    {
+                      "expression": "`title`",
+                      "name": "title"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "data": {
+                "queryName": "main_query"
+              },
+              "encodings": {
+                "color": {
+                  "displayName": "Avg fill rate",
+                  "fieldName": "avg(fill_rate)",
+                  "format": {
+                    "decimalPlaces": {
+                      "places": 0,
+                      "type": "max"
+                    },
+                    "type": "number-percent"
+                  },
+                  "scale": {
+                    "colorRamp": {
+                      "colors": {
+                        "end": "#155E75",
+                        "start": "#E7F6F5"
+                      },
+                      "mode": "custom-sequential"
+                    },
+                    "type": "quantitative"
+                  }
+                },
+                "x": {
+                  "displayName": "Time slot",
+                  "fieldName": "slot",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "displayName": "Class",
+                  "fieldName": "title",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "frame": {
+                "description": "Average fill rate per class and time slot",
+                "showDescription": true,
+                "showTitle": true,
+                "title": "Class fill rate by time slot"
+              },
+              "version": 3,
+              "widgetType": "heatmap"
+            }
+          }
+        },
+        {
+          "position": {
+            "height": 6,
+            "width": 6,
+            "x": 6,
+            "y": 23
+          },
+          "widget": {
+            "name": "fullest_classes",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "af71f652",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "expression": "AVG(`fill_rate`)",
+                      "name": "avg(fill_rate)"
+                    },
+                    {
+                      "expression": "`title`",
+                      "name": "title"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "data": {
+                "queryName": "main_query"
+              },
+              "encodings": {
+                "x": {
+                  "displayName": "Avg fill rate",
+                  "fieldName": "avg(fill_rate)",
+                  "format": {
+                    "decimalPlaces": {
+                      "places": 0,
+                      "type": "max"
+                    },
+                    "type": "number-percent"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "displayName": "Class",
+                  "fieldName": "title",
+                  "scale": {
+                    "sort": {
+                      "by": "x-reversed"
+                    },
+                    "type": "categorical"
+                  }
+                }
+              },
+              "frame": {
+                "description": "Average fill rate by class, highest first",
+                "showDescription": true,
+                "showTitle": true,
+                "title": "Fullest classes"
+              },
+              "mark": {
+                "colors": [
+                  "#155E75"
+                ]
+              },
+              "version": 3,
+              "widgetType": "bar"
+            }
+          }
+        },
+        {
+          "position": {
+            "height": 5,
+            "width": 12,
+            "x": 0,
+            "y": 29
+          },
+          "widget": {
+            "name": "checks_table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "da819aa6",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "expression": "`run_date`",
+                      "name": "run_date"
+                    },
+                    {
+                      "expression": "`checks`",
+                      "name": "checks"
+                    },
+                    {
+                      "expression": "`passed`",
+                      "name": "passed"
+                    },
+                    {
+                      "expression": "`failed`",
+                      "name": "failed"
+                    }
+                  ],
+                  "orders": [
+                    {
+                      "direction": "DESC",
+                      "expression": "`run_date`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "data": {
+                "queryName": "main_query"
+              },
+              "encodings": {
+                "columns": [
+                  {
+                    "contentAlignment": "right",
+                    "fieldName": "run_date",
+                    "format": {
+                      "date": "locale-short-month",
+                      "type": "date"
+                    }
+                  },
+                  {
+                    "contentAlignment": "right",
+                    "displayName": "Checks",
+                    "fieldName": "checks",
+                    "format": {
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "places": 0,
+                        "type": "exact"
+                      },
+                      "type": "number-plain"
+                    }
+                  },
+                  {
+                    "contentAlignment": "right",
+                    "displayName": "Passed",
+                    "fieldName": "passed",
+                    "format": {
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "places": 0,
+                        "type": "exact"
+                      },
+                      "type": "number-plain"
+                    }
+                  },
+                  {
+                    "contentAlignment": "right",
+                    "displayName": "Failed",
+                    "fieldName": "failed",
+                    "format": {
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "places": 0,
+                        "type": "exact"
+                      },
+                      "type": "number-plain"
+                    },
+                    "style": {
+                      "rules": [
+                        {
+                          "condition": {
+                            "operand": {
+                              "type": "data-value",
+                              "value": "0"
+                            },
+                            "operator": ">"
+                          },
+                          "fontWeight": 700,
+                          "foreground": "#D93025"
+                        }
+                      ],
+                      "type": "basic"
+                    }
+                  }
+                ],
+                "rowOrder": [
+                  {
+                    "by": "column-reversed",
+                    "field": {
+                      "index": 0
+                    }
+                  }
+                ]
+              },
+              "frame": {
+                "description": "Automated data checks per day; failed counts in red",
+                "showDescription": true,
+                "showTitle": true,
+                "title": "Data quality: checks per day"
+              },
+              "rowsPerPage": 10,
+              "version": 2,
+              "widgetType": "table"
+            }
+          }
+        }
+      ],
+      "layoutVersion": "GRID_V1",
+      "name": "9f8523d0",
+      "pageType": "PAGE_TYPE_CANVAS"
+    }
+  ],
+  "uiSettings": {
+    "applyModeEnabled": false,
+    "theme": {
+      "axisLineColor": {
+        "dark": "#314853",
+        "light": "#B9C6CD"
+      },
+      "canvasBackgroundColor": {
+        "dark": "#101820",
+        "light": "#EBEBEB"
+      },
+      "fontSettings": {
+        "base": {
+          "fontColor": {
+            "dark": "#EBEBEB",
+            "light": "#08141A"
+          },
+          "fontFamily": "Inter",
+          "fontSize": 13
+        },
+        "widgetTitle": {
+          "fontWeight": 600
+        }
+      },
+      "gridLineColor": {
+        "dark": "#243943",
+        "light": "#D9E2E8"
+      },
+      "selectionColor": {
+        "dark": "#F59E0B",
+        "light": "#F59E0B"
+      },
+      "visualizationColorMappings": [
+        {
+          "color": "#155E75",
+          "value": "monthly"
+        },
+        {
+          "color": "#0E9488",
+          "value": "quarterly"
+        },
+        {
+          "color": "#5EEAD4",
+          "value": "yearly"
+        },
+        {
+          "color": "#155E75",
+          "value": "Monthly"
+        },
+        {
+          "color": "#0E9488",
+          "value": "Quarterly"
+        },
+        {
+          "color": "#5EEAD4",
+          "value": "Yearly"
+        }
+      ],
+      "visualizationColors": [
+        "#0E7490",
+        "#14B8A6",
+        "#155E75",
+        "#2DD4BF",
+        "#0EA5E9",
+        "#5EEAD4",
+        "#164E63",
+        "#67E8F9"
+      ],
+      "widgetBackgroundColor": {
+        "dark": "#18262F",
+        "light": "#FCFCFD"
+      },
+      "widgetBorderColor": {
+        "dark": "#18262F",
+        "light": "#FCFCFD"
+      },
+      "widgetCornerRadius": 8,
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED",
+      "widgetShadow": 5
+    }
+  }
+}

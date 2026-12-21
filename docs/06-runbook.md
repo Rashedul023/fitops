@@ -1,6 +1,6 @@
 # FitOps Runbook
 
-**Version:** 1.6 · **Date:** 2026-12-17 · Added 4.13 (SLO, alerts, alert drill, paused Helm upgrades); 4.12: KUBECONFIG for flux. 1.5: added 4.11 (releases) and 4.12 (monitoring)
+**Version:** 1.8 · **Date:** 2026-12-21 · Added 4.17 (daily export and business report). 1.7: added 4.15 and 4.16 (backups, CloudWatch and the outside probe). 1.6: Added 4.13 (SLO, alerts, alert drill, paused Helm upgrades); 4.12: KUBECONFIG for flux. 1.5: added 4.11 (releases) and 4.12 (monitoring)
 
 How to run and operate FitOps from this repository, step by step. Each procedure lists what you need, the exact commands, and how to check it worked. New sections are added as each part of the platform is built.
 
@@ -826,7 +826,6 @@ Never leave `apps` suspended: check with `flux get kustomizations` that `apps` s
 | Server did not start in the morning | holiday switch on, or the start failed | `bash scripts/schedule-history.sh`; start by hand |
 | Generator job failed | FitOps not up yet at that hour | `kubectl -n fitops-prod logs job/<name>`; the next hour runs again |
 
-<!-- Paste these two sections into docs/06-runbook.md after 4.14, and set the version to v1.7. Then delete this file. -->
 
 ### 4.15 Backups and restore
 
@@ -875,3 +874,16 @@ Agent status (SSM shell): `systemctl status amazon-cloudwatch-agent --no-pager`.
 Probe alarm e-mail: open the site from your phone; check `aws lambda invoke --function-name trainee-30251-fitops-lambda-probe out.json && cat out.json`, then the log group. A stopped server in service hours means the morning start failed: start it as in the start/stop section.
 
 Working late after 19:25: the probe skips by itself; no alarm. Holiday: set `holiday = true` as before; it also pauses the probe.
+### 4.17 Daily export and business report (#660684 to #660687, DR-31)
+
+Every working day at 18:30 the CronJob `daily-export` sends the day's changed rows to `s3://trainee-30251-fitops-s3-data-raw/<table>/date=YYYY-MM-DD/` and the Databricks volume `/Volumes/workspace/fitops_raw/landing`, then starts the job `fitops-daily` (bronze -> checks -> silver -> gold). A failed run e-mails me. The report is the dashboard "FitOps daily report" on `workspace.fitops_gold` (DR-31).
+
+| I want to... | Do this |
+| --- | --- |
+| Export now | `kubectl -n fitops-prod create job --from=cronjob/daily-export daily-export-manual-<n>` |
+| See the last exports | `kubectl -n fitops-prod get jobs \| grep export`; `kubectl -n fitops-prod logs job/<name>` |
+| Re-run or backfill a day | from `databricks/`: `databricks bundle run fitops_daily --params run_date=YYYY-MM-DD --profile fitops` |
+| Rebuild silver and gold from raw | `databricks bundle run fitops_rebuild --params run_date=<latest>,reload_bronze=yes --profile fitops` |
+| Change the job or the dashboard | edit `databricks/`, PR, merge, then `databricks bundle deploy --profile fitops` from `main` |
+| A day failed its checks | read `workspace.fitops_bronze.check_results` for that day, fix the cause, export again the same day, re-run the job |
+| Rotate the Databricks token | new token -> `DATABRICKS_TOKEN` in `~/.fitops/prod-secrets.env` -> `bash scripts/set-secrets.sh` (read at every run) |
