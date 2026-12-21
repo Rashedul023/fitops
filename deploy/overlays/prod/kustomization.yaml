@@ -18,22 +18,22 @@ resources:
 images:
   - name: fitops/member-service
     newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-member-service
-    digest: sha256:2fedea22b0749cf8e74b8a95c0ed1721fbe5c99ed775254a831db47aafce2d40
+    digest: sha256:5ee18774357295ef94dad75d93f62e23e2c254f9be0517c755fbaa238783fde5
   - name: fitops/membership-service
     newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-membership-service
-    digest: sha256:8899653a3dbb799a02ff5c27af4408145ea6fa0357198ada277a361f02f1a07b
+    digest: sha256:cde574b8f224cb61641ec34cb1c828c1a7c23500d17c8d6505ebf81d8a1d0fc0
   - name: fitops/class-service
     newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-class-service
-    digest: sha256:e7884a7ec318e79ec27148473212f07205d7c8086c5d2b154ef1fc42e11ecaa0
+    digest: sha256:d5a1e64ebb6b16586a03218528be14cd534334bac8f303e08882124bb45e89bf
   - name: fitops/notification-service
     newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-notification-service
-    digest: sha256:31d0777a218479285cede94d7a5a98b9e395ffa7bb9889f69952d8e61da31c50
+    digest: sha256:cfebc93960372a259e7ef66b87b6b228e6820d0db301a9c75d07d2373cb3fb1c
   - name: fitops/frontend
     newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-frontend
-    digest: sha256:1ede425d4c8e382d9e9f0143dd5619b14077dc8a4ea9d298ea4f31d7e97c5861
+    digest: sha256:6429eebd56ff415da7b50b918b6d52f25f98c419a9ab03b8b6652047bcfe1069
   - name: fitops/generator
     newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-generator
-    digest: sha256:c25136633a03d0d3ceb7c150fcbf29b6f60aad2f9f242417563eb9035a5929a9
+    digest: sha256:5a2a382d7fbd6ccac156543a9c635825f115494a0af238d47623d0b3c78e5423
 replicas:
   - { name: member-service,       count: 2 }
   - { name: membership-service,   count: 2 }
