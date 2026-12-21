@@ -68,3 +68,15 @@ def test_members_never_leave_with_personal_data():
 def test_file_layout():
     assert ex.file_key("payments", "2026-12-21") == "payments/date=2026-12-21/payments.jsonl"
     assert ex.manifest_key("2026-12-21") == "_manifests/date=2026-12-21/_manifest.json"
+
+
+def test_upload_creates_the_folder_before_the_file(monkeypatch):
+    """A new day's folder does not exist yet in the volume: it must be created first."""
+    calls = []
+    dbx = ex.Databricks("dbc-x.cloud.databricks.com", "t", "/Volumes/workspace/fitops_raw/landing/")
+    monkeypatch.setattr(dbx, "_call", lambda method, path, body=None, content_type=None: calls.append((method, path)) or {})
+    dbx.upload("payments/date=2026-12-21/payments.jsonl", b"{}\n")
+    assert calls == [
+        ("PUT", "/api/2.0/fs/directories/Volumes/workspace/fitops_raw/landing/payments/date%3D2026-12-21"),
+        ("PUT", "/api/2.0/fs/files/Volumes/workspace/fitops_raw/landing/payments/date%3D2026-12-21/payments.jsonl?overwrite=true"),
+    ]

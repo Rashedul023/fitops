@@ -183,6 +183,9 @@ class Databricks:
                                f"{e.read().decode(errors='replace')[:300]}") from None
 
     def upload(self, key: str, body: bytes) -> None:
+        # the folder first (like mkdir -p; nothing happens if it exists), then the file
+        folder = urllib.parse.quote(f"{self.volume_path}/{key.rpartition("/")[0]}")
+        self._call("PUT", f"/api/2.0/fs/directories{folder}")
         path = urllib.parse.quote(f"{self.volume_path}/{key}")
         self._call("PUT", f"/api/2.0/fs/files{path}?overwrite=true", body, "application/octet-stream")
 
