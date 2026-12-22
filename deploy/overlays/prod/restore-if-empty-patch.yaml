@@ -1,0 +1,79 @@
+# Restore-if-empty (#660689, DR-32), PROD only: a rebuilt server comes back with its data.
+# Init container "fetch-backup" runs before PostgreSQL on every start of postgres-0:
+#   - volume already has a database (PG_VERSION exists): does nothing, PostgreSQL starts as before;
+#   - volume empty (new server or new disk): downloads the newest complete backup from
+#     s3://trainee-30251-fitops-s3-backup/postgres/<date>/ as role-backup, checks SHA256SUMS and
+#     leaves it in /restore; restore-databases.sh then loads it during PostgreSQL's first start;
+#   - S3 or the role does not answer: fails, and Kubernetes retries. PostgreSQL never starts
+#     empty by mistake when a backup may exist.
+# Same credentials as the backup CronJob (ConfigMap backup-aws-config, node role -> role-backup).
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  template:
+    spec:
+      initContainers:
+        - name: fetch-backup
+          image: public.ecr.aws/aws-cli/aws-cli:2.22.0   # same image as the backup upload
+          securityContext:
+            runAsUser: 70                 # same user as PostgreSQL: may look inside its data folder
+            runAsGroup: 70
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          env:
+            - { name: HOME, value: /tmp }
+            - { name: AWS_CONFIG_FILE, value: /etc/aws/config }
+            - { name: AWS_PROFILE, value: backup }
+            - { name: BUCKET, value: trainee-30251-fitops-s3-backup }
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              ms() { awk '{ printf "%d", $1 * 1000 }' /proc/uptime; }                      # clock in ms
+              since() { awk -v a="$1" -v b="$(ms)" 'BEGIN { printf "%.2f", (b - a) / 1000 }'; }  # seconds since $1
+              if [ -f /var/lib/postgresql/data/pgdata/PG_VERSION ]; then
+                echo "restore-if-empty: the volume already has a database, nothing to fetch"
+                exit 0
+              fi
+              t0=$(ms)
+              echo "restore-if-empty: $(date -u +%FT%TZ) empty volume, looking for the newest backup"
+              # every date folder; an S3 or role error stops here (set -e), so the pod is retried
+              folders=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix postgres/ --delimiter / \
+                          --query 'CommonPrefixes[].Prefix' --output text)
+              # newest folder that has its checksum file (= a complete backup)
+              day=""
+              for d in $(echo "$folders" | tr '\t' '\n' | grep -E '^postgres/[0-9]{4}-[0-9]{2}-[0-9]{2}/$' | cut -d/ -f2 | sort -r); do
+                n=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix "postgres/$d/SHA256SUMS" \
+                      --query KeyCount --output text)
+                if [ "$n" -ge 1 ]; then day=$d; break; fi
+              done
+              if [ -z "$day" ]; then
+                echo "restore-if-empty: no backup in s3://$BUCKET/postgres/, PostgreSQL starts empty"
+                exit 0
+              fi
+              aws s3 cp "s3://$BUCKET/postgres/$day/" "/restore/$day/" --recursive --only-show-errors
+              (cd "/restore/$day" && sha256sum -c SHA256SUMS)
+              echo "$day" > /restore/DAY
+              echo "restore-if-empty: backup $day fetched and checked in $(since $t0) s"
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits:   { memory: 256Mi }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data, readOnly: true }
+            - { name: restore, mountPath: /restore }
+            - { name: restore-tmp, mountPath: /tmp }
+            - { name: aws-config, mountPath: /etc/aws, readOnly: true }
+      containers:
+        - name: postgres
+          volumeMounts:
+            - { name: restore, mountPath: /restore, readOnly: true }
+      volumes:
+        - name: restore
+          emptyDir: { sizeLimit: 1Gi }    # gone when the pod goes; the dumps stay in S3
+        - name: restore-tmp
+          emptyDir: { sizeLimit: 64Mi }
+        - name: aws-config
+          configMap: { name: backup-aws-config }

@@ -25,9 +25,11 @@ One file per decision: problem, options, decision, why, consequences. New record
 | [DR-19](0019-pod-iam.md) | AWS access for pods through the node role (IMDSv2), for now | Accepted |
 | [DR-20](0020-cpu-credits.md) | Unlimited CPU credits for the PROD server | Accepted |
 | [DR-21](0021-ecr-pull-secret.md) | ECR login for k3s with a refreshed pull Secret | Accepted |
-| [DR-22](0022-rebuild-without-database.md) | A full PROD rebuild comes back without the database (until Week 4) | Accepted |
+| [DR-22](0022-rebuild-without-database.md) | A full PROD rebuild comes back without the database (until Week 4) | Superseded by DR-32 |
 | [DR-23](0023-ci-aws-access.md) | Jenkins reaches AWS through a CI user that can only assume role-ci | Accepted |
 | [DR-24](0024-trivy-gate.md) | Trivy gate: block HIGH/CRITICAL findings that have a fix | Accepted |
 | [DR-25](0025-release-by-digest-through-git.md) | Releases: one image, pinned by digest in Git, DEV then PROD after approval | Accepted |
 | [DR-29](0029-ci-tool-jenkins.md) | CI tool: Jenkins | Accepted |
 | [DR-30](0030-backups.md) | Backups: pg_dump to S3 plus a daily disk snapshot | Accepted |
+| [DR-31](0031-daily-report-pipeline.md) | Daily report: incremental export from PROD, medallion job in Databricks | Accepted |
+| [DR-32](0032-restore-if-empty.md) | Restore-if-empty inside PostgreSQL's first start | Accepted |

@@ -184,13 +184,13 @@ sequenceDiagram
   Flux->>K8s: platform: External Secrets, monitoring
   K8s->>AWS: External Secrets read Parameter Store → Kubernetes Secrets
   Flux->>K8s: apps: PostgreSQL, Redis, FitOps services, CronJobs
-  K8s->>AWS: restore-if-empty job: latest dumps from s3-backup
+  K8s->>AWS: restore-if-empty (postgres init container): newest dumps from s3-backup
   K8s-->>Me: all pods Ready, terraform output prod_url gives the new URL
 ```
 
 - **cloud-init** (`infra/terraform/prod/templates/cloud-init.yaml`) is the only thing that runs on the host. It calls `scripts/install-k3s-flux.sh`, the same script the DEV VM uses; the script is idempotent and pins every version.
 - **k3s** starts with secrets encryption at rest, the kubelet image credential provider for ECR (pulls through the instance role, no stored tokens), and Traefik on port 80.
-- **Restore-if-empty**: a Job that runs after PostgreSQL is ready. If the three databases have no tables and a backup exists in S3, it restores the newest dump of each. A fresh install with no backup starts empty. This is what makes "destroy, apply, same data" possible.
+- **Restore-if-empty** (DR-32): when PostgreSQL starts on an empty volume, its init container `fetch-backup` downloads the newest complete backup from S3 and its first-start script restores each database before PostgreSQL accepts connections. A fresh install with no backup starts empty. This is what makes "destroy, apply, same data" possible.
 - **Target:** working app with data within 30 minutes of `terraform apply`. Measured in the recovery drills.
 
 The DEV VM follows the same idea: `vagrant destroy -f && vagrant up` rebuilds it, and Flux brings everything else from Git.
