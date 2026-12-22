@@ -1,6 +1,6 @@
 # DR-22 · A full PROD rebuild comes back without the database (until Week 4)
 
-**Status:** Accepted · Fri 11 Dec 2026 · Changes TSD v1.0 (rebuild keeps the data) · Temporary
+**Status:** Superseded by DR-32 (Tue 22 Dec 2026) · Fri 11 Dec 2026 · Changes TSD v1.0 (rebuild keeps the data) · Temporary
 
 **Problem.** `terraform destroy` on the prod stack deletes the EC2 server and its EBS disk, so the PostgreSQL data is gone. The TSD planned that a rebuilt server restores the latest backup from S3 when its database is empty (restore-if-empty), but the backup job is only built in Week 4.
 

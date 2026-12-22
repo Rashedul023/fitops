@@ -1,0 +1,139 @@
+# Restore test (#660689, DR-32), PROD only: proves every evening that the newest backup can be
+# restored, instead of assuming it. At 19:00 Dhaka (after the 18:45 backup, before the 19:30 stop):
+#   1. init container "download" (AWS CLI, role-backup): newest complete backup -> /restore,
+#      SHA256SUMS checked;
+#   2. container "restore" (postgres:17-alpine): each dump into a scratch database
+#      restore_test_<db> on the same server, exact row counts of every table compared with the
+#      live database, timings printed, scratch databases dropped. The live databases are only read.
+# Any table whose count differs, or any restore error, makes the Job fail (kubectl get jobs).
+# Run it now:  kubectl -n fitops-prod create job --from=cronjob/restore-test restore-test-manual-$(date +%H%M)
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: restore-test
+  labels: { app: restore-test }
+spec:
+  schedule: "0 19 * * 1-5"
+  timeZone: Asia/Dhaka
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 1200
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata:
+      labels: { app: restore-test }
+    spec:
+      backoffLimit: 0                # a failed proof is reported, not retried
+      activeDeadlineSeconds: 900
+      template:
+        metadata:
+          labels: { app: restore-test }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            seccompProfile: { type: RuntimeDefault }
+          initContainers:
+            - name: download
+              image: public.ecr.aws/aws-cli/aws-cli:2.22.0
+              securityContext:
+                runAsUser: 70
+                runAsGroup: 70
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+              env:
+                - { name: HOME, value: /tmp }
+                - { name: AWS_CONFIG_FILE, value: /etc/aws/config }
+                - { name: AWS_PROFILE, value: backup }
+                - { name: BUCKET, value: trainee-30251-fitops-s3-backup }
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  ms() { awk '{ printf "%d", $1 * 1000 }' /proc/uptime; }                      # clock in ms
+                  since() { awk -v a="$1" -v b="$(ms)" 'BEGIN { printf "%.2f", (b - a) / 1000 }'; }  # seconds since $1
+                  t0=$(ms)
+                  folders=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix postgres/ --delimiter / \
+                              --query 'CommonPrefixes[].Prefix' --output text)
+                  day=""
+                  for d in $(echo "$folders" | tr '\t' '\n' | grep -E '^postgres/[0-9]{4}-[0-9]{2}-[0-9]{2}/$' | cut -d/ -f2 | sort -r); do
+                    n=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix "postgres/$d/SHA256SUMS" \
+                          --query KeyCount --output text)
+                    if [ "$n" -ge 1 ]; then day=$d; break; fi
+                  done
+                  [ -n "$day" ] || { echo "no complete backup in s3://$BUCKET/postgres/"; exit 1; }
+                  aws s3 cp "s3://$BUCKET/postgres/$day/" "/restore/$day/" --recursive --only-show-errors
+                  aws s3 ls "s3://$BUCKET/postgres/$day/"
+                  (cd "/restore/$day" && sha256sum -c SHA256SUMS)
+                  echo "$day" > /restore/DAY
+                  echo "download: backup $day fetched and checked in $(since $t0) s"
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits:   { memory: 256Mi }
+              volumeMounts:
+                - { name: restore, mountPath: /restore }
+                - { name: tmp, mountPath: /tmp }
+                - { name: aws-config, mountPath: /etc/aws, readOnly: true }
+          containers:
+            - name: restore
+              image: postgres:17-alpine
+              securityContext:
+                runAsUser: 70
+                runAsGroup: 70
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+              env:
+                - { name: PGHOST, value: postgres }
+                - { name: PGPORT, value: "5432" }
+                - { name: PGUSER, value: postgres }
+                - { name: HOME, value: /tmp }
+                - { name: PGOPTIONS, value: "-c client_min_messages=warning" }   # no NOTICE lines
+                - name: PGPASSWORD
+                  valueFrom: { secretKeyRef: { name: fitops-secrets, key: POSTGRES_PASSWORD } }
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  ms() { awk '{ printf "%d", $1 * 1000 }' /proc/uptime; }                      # clock in ms
+                  since() { awk -v a="$1" -v b="$(ms)" 'BEGIN { printf "%.2f", (b - a) / 1000 }'; }  # seconds since $1
+                  day=$(cat /restore/DAY); dir=/restore/$day
+                  t0=$(ms); bad=0
+                  echo "restore test of backup $day, $(date -u +%FT%TZ)"
+                  printf '%-34s %8s %8s %s\n' TABLE BACKUP LIVE RESULT
+                  for db in members_db billing_db classes_db; do
+                    scratch=restore_test_$db
+                    psql -q -d postgres -c "DROP DATABASE IF EXISTS $scratch"
+                    psql -q -d postgres -c "CREATE DATABASE $scratch"
+                    t1=$(ms)
+                    # --no-owner/--no-acl: the scratch copy belongs to postgres only
+                    if ! pg_restore --no-owner --no-acl --single-transaction -d "$scratch" "$dir/$db.dump"; then
+                      echo "$db: RESTORE FAILED"; bad=$((bad + 1)); continue
+                    fi
+                    secs=$(since $t1)
+                    for t in $(psql -d "$scratch" -tAc "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY 1"); do
+                      b=$(psql -d "$scratch" -tAc "SELECT count(*) FROM public.\"$t\"")
+                      l=$(psql -d "$db" -tAc "SELECT count(*) FROM public.\"$t\"")
+                      if [ "$b" = "$l" ]; then r=same; else r="DIFFERENT (live changed after the backup?)"; bad=$((bad + 1)); fi
+                      printf '%-34s %8s %8s %s\n' "$db.$t" "$b" "$l" "$r"
+                    done
+                    echo "  $db restored in ${secs} s"
+                    psql -q -d postgres -c "DROP DATABASE $scratch"
+                  done
+                  echo "restore test finished in $(since $t0) s, backup $day, problems=$bad"
+                  [ "$bad" -eq 0 ]
+              resources:
+                requests: { cpu: 50m, memory: 32Mi }
+                limits:   { memory: 128Mi }
+              volumeMounts:
+                - { name: restore, mountPath: /restore, readOnly: true }
+                - { name: tmp, mountPath: /tmp }
+          volumes:
+            - name: restore
+              emptyDir: { sizeLimit: 1Gi }
+            - name: tmp
+              emptyDir: { sizeLimit: 64Mi }
+            - name: aws-config
+              configMap: { name: backup-aws-config }

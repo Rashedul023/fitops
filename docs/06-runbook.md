@@ -1,6 +1,6 @@
 # FitOps Runbook
 
-**Version:** 1.8 · **Date:** 2026-12-21 · Added 4.17 (daily export and business report). 1.7: added 4.15 and 4.16 (backups, CloudWatch and the outside probe). 1.6: Added 4.13 (SLO, alerts, alert drill, paused Helm upgrades); 4.12: KUBECONFIG for flux. 1.5: added 4.11 (releases) and 4.12 (monitoring)
+**Version:** 1.9 · **Date:** 2026-12-22 · Added 4.18 (restore test, restore-if-empty); 4.9 and 4.15 updated. 1.8: Added 4.17 (daily export and business report). 1.7: added 4.15 and 4.16 (backups, CloudWatch and the outside probe). 1.6: Added 4.13 (SLO, alerts, alert drill, paused Helm upgrades); 4.12: KUBECONFIG for flux. 1.5: added 4.11 (releases) and 4.12 (monitoring)
 
 How to run and operate FitOps from this repository, step by step. Each procedure lists what you need, the exact commands, and how to check it worked. New sections are added as each part of the platform is built.
 
@@ -657,7 +657,7 @@ terraform destroy -auto-approve
 cd ../../..
 { date; ( cd infra/terraform/prod && terraform apply -auto-approve ); bash scripts/wait-prod.sh; date; } 2>&1 | tee ~/rebuild-apply.log
 ```
-Secrets, images and state survive (they are outside this stack). **The database does not** until restore-if-empty is added (Week 4). Measured on 10 Dec 2026: about 3 min 40 s (apply 34 s, then the site answered after 3 min 5 s; see #660653).
+Secrets, images and state survive (they are outside this stack). The database comes back by itself from the newest backup (restore-if-empty, DR-32, 4.18); take a manual backup just before. Measured on 10 Dec 2026: about 3 min 40 s (apply 34 s, then the site answered after 3 min 5 s; see #660653).
 
 ### 4.10 Tags and names
 
@@ -849,7 +849,7 @@ kubectl -n fitops-prod create job --from=cronjob/postgres-backup postgres-backup
 kubectl -n fitops-prod logs -f job/postgres-backup-manual-<HHMM> -c upload
 ```
 
-Restore one database (outline; tested and written out step by step in Week 4):
+Restore one live database by hand (outline; the backups themselves are proven every evening by `restore-test`, 4.18):
 1. Stop the service that uses it: `kubectl -n fitops-prod scale deploy <service> --replicas=0`.
 2. Copy the dump into the postgres pod (download with role-backup in a one-off AWS CLI pod, then `kubectl cp`).
 3. `pg_restore --clean --if-exists -d <db> /tmp/<db>.dump` inside the postgres pod as user `postgres`.
@@ -887,3 +887,51 @@ Every working day at 18:30 the CronJob `daily-export` sends the day's changed ro
 | Change the job or the dashboard | edit `databricks/`, PR, merge, then `databricks bundle deploy --profile fitops` from `main` |
 | A day failed its checks | read `workspace.fitops_bronze.check_results` for that day, fix the cause, export again the same day, re-run the job |
 | Rotate the Databricks token | new token -> `DATABRICKS_TOKEN` in `~/.fitops/prod-secrets.env` -> `bash scripts/set-secrets.sh` (read at every run) |
+
+### 4.18 Restore test and restore-if-empty (#660689, DR-32)
+
+| What | When | Where it shows |
+| --- | --- | --- |
+| CronJob `restore-test`: newest backup into scratch databases `restore_test_<db>`, row counts compared with live, scratch dropped | 19:00 Dhaka, Mon–Fri (after the 18:45 backup) | `kubectl -n fitops-prod get jobs -l app=restore-test`; log of container `restore` |
+| Restore-if-empty: init container `fetch-backup` + `restore-databases.sh` in PostgreSQL's first start | Only when postgres-0 starts on an empty volume (rebuild, new disk) | logs of postgres-0, lines starting `restore-if-empty:` |
+
+Run the restore test now (SSM shell on PROD, `export KUBECONFIG=/etc/rancher/k3s/k3s.yaml`). Take a fresh backup first if you want every table to match exactly:
+
+```bash
+b=postgres-backup-manual-$(date +%H%M)
+kubectl -n fitops-prod create job --from=cronjob/postgres-backup $b
+kubectl -n fitops-prod wait --for=condition=complete --timeout=300s job/$b
+r=restore-test-manual-$(date +%H%M)
+kubectl -n fitops-prod create job --from=cronjob/restore-test $r
+kubectl -n fitops-prod wait --for=condition=complete --timeout=300s job/$r
+kubectl -n fitops-prod logs job/$r -c download
+kubectl -n fitops-prod logs job/$r -c restore
+```
+
+Expected: one line per table with BACKUP and LIVE counts and `same`, the restore time of each database, and `problems=0`. `DIFFERENT` after a manual backup means rows changed in between (the generator runs at :00 from 09:00 to 18:00); run both again. `RESTORE FAILED` or a failed `download` means the backup itself is broken: check the `postgres-backup` job (4.15).
+
+Row counts of the live databases (paste once per shell):
+
+```bash
+counts() { for q in "members_db:members" "billing_db:plans subscriptions payments" "classes_db:trainers sessions bookings"; do db=${q%%:*}; for t in ${q#*:}; do printf '%s.%s=%s\n' "$db" "$t" "$(kubectl -n fitops-prod exec postgres-0 -c postgres -- psql -U postgres -d "$db" -tAc "SELECT count(*) FROM $t")"; done; done; }
+counts | tee /tmp/counts-$(date +%H%M).txt
+```
+
+Before a planned rebuild (4.9): take a manual backup (first three lines above) and save `counts`. After the rebuild, check that PostgreSQL restored itself:
+
+```bash
+kubectl -n fitops-prod logs postgres-0 -c fetch-backup
+kubectl -n fitops-prod logs postgres-0 -c postgres | grep restore-if-empty
+kubectl -n fitops-prod get job exporter-db-user            # Complete: exporter_user has its password again
+counts | diff /tmp/counts-before.txt - && echo "same rows as before"
+```
+
+| Log line | Meaning | Action |
+| --- | --- | --- |
+| `the volume already has a database, nothing to fetch` | Normal restart, data kept | None |
+| `backup <date> fetched and checked` then `finished ... errors=0` | Restored from that backup | Compare `counts` |
+| `no backup in s3://.../postgres/, PostgreSQL starts empty` | Bucket has no complete backup | Expected only on a brand-new account |
+| `fetch-backup` in `Init:Error` / `CrashLoopBackOff` | S3 or role-backup did not answer; PostgreSQL waits instead of starting empty | `kubectl logs postgres-0 -c fetch-backup`; check role-backup (4.15) |
+| `ERROR <db> was NOT restored` | That database was restored all-or-nothing and failed; it is empty | Restore it by hand (4.15) from the same backup |
+
+Restore one live database by hand: the outline in 4.15 still applies; the dump comes from the same `s3://trainee-30251-fitops-s3-backup/postgres/<date>/` folder that `restore-test` proves every evening.

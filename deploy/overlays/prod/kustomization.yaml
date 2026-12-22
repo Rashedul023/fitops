@@ -14,6 +14,7 @@ resources:
   - backup-cronjob.yaml
   - export-cronjob.yaml            # daily export to S3 raw and Databricks (#660684)
   - hpa.yaml                       # class-service 2-4 pods on CPU (#660670)
+  - restore-test-cronjob.yaml       # restore the newest backup into scratch databases, 19:00 (#660689)
 # ECR names follow the AWS guideline: trainee-30251-fitops-ecr-<service>.
 # scripts/push-images.sh replaces each "newTag"/"digest" line with the pushed image's digest.
 images:
@@ -46,6 +47,8 @@ replicas:
 patches:
   # slow first boot: startup probes for postgres and redis
   - path: probes-patch.yaml
+  # restore-if-empty: a new, empty PostgreSQL volume is filled from the newest backup (#660689, DR-32)
+  - path: restore-if-empty-patch.yaml
   # login for the private ECR registry (the Secret is made on the PROD server at boot)
   - target: { kind: Deployment }
     patch: |-
@@ -57,3 +60,9 @@ patches:
     patch: |-
       - op: remove
         path: /spec/replicas
+# restore-if-empty: second first-start script, runs after init-databases.sh (#660689, DR-32)
+configMapGenerator:
+  - name: postgres-init
+    behavior: merge
+    files:
+      - restore-databases.sh
