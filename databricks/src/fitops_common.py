@@ -263,11 +263,20 @@ def merge_silver(spark: SparkSession, run_date: str) -> dict:
 # ------------------------------------------------------------------ gold
 
 def build_gold(spark: SparkSession, run_date: str) -> None:
-    """Gold is recomputed from silver for every day up to run_date (tiny data, always correct,
+    """Gold is recomputed from silver for every day up to the newest day in silver (tiny data, always correct,
     the same result however often it runs)."""
     S = {t: silver(t) for t in TABLES}
     ld = lambda c: f"to_date(from_utc_timestamp({c}, '{TZ}'))"   # noqa: E731
-    rd = f"DATE'{run_date}'"
+    # end of the report: the newest day in silver, or run_date if later. A backfill of an older
+    # day must never cut the newer days off the report (#660687).
+    newest = spark.sql(f"""
+        SELECT max(d) FROM (
+          SELECT max({ld('created_at')}) AS d FROM {S['members']}
+          UNION ALL SELECT max({ld('created_at')}) FROM {S['payments']}
+          UNION ALL SELECT max({ld('updated_at')}) FROM {S['bookings']})
+    """).first()[0]
+    end = max(run_date, str(newest)) if newest else run_date
+    rd = f"DATE'{end}'"
     spark.sql(f"""
         CREATE OR REPLACE TABLE {gold('daily_kpis')} AS
         WITH days AS (
