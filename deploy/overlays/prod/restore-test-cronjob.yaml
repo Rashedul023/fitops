@@ -60,8 +60,8 @@ spec:
                   day=""
                   for d in $(echo "$folders" | tr '\t' '\n' | grep -E '^postgres/[0-9]{4}-[0-9]{2}-[0-9]{2}/$' | cut -d/ -f2 | sort -r); do
                     n=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix "postgres/$d/SHA256SUMS" \
-                          --query KeyCount --output text)
-                    if [ "$n" -ge 1 ]; then day=$d; break; fi
+                          --no-paginate --query KeyCount --output text)
+                    case "$n" in 0) ;; [1-9]*) day=$d; break ;; *) echo "unexpected answer from S3: $n"; exit 1 ;; esac
                   done
                   [ -n "$day" ] || { echo "no complete backup in s3://$BUCKET/postgres/"; exit 1; }
                   aws s3 cp "s3://$BUCKET/postgres/$day/" "/restore/$day/" --recursive --only-show-errors
