@@ -21,7 +21,7 @@ spec:
   # release stays as it is; Flux makes no Helm change while this is true. Alert routing goes through
   # AlertmanagerConfig (monitoring/prod/config), not these values. Before a full rebuild of PROD,
   # set it to false so the chart installs (runbook 4.13).
-  suspend: true
+  suspend: false
   interval: 1h
   timeout: 15m
   chart:
