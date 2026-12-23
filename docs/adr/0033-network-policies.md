@@ -16,4 +16,4 @@
 
 **Why.** The smallest change that closes the open paths without breaking the jobs that need AWS. The rules sit next to the app in Git, and the check script shows blocked and allowed connections on demand.
 
-**Consequences.** A new service, job or connection needs a policy change in the same PR, or it is blocked (seen as timeouts). `scripts/netpol-check.sh <namespace>` must show every result as expected after a change. kubelet health probes from the node are not affected.
+**Consequences.** A new service, job or connection needs a policy change in the same PR, or it is blocked (seen as "Connection refused" or a timeout). `scripts/netpol-check.sh <namespace>` must show every result as expected after a change. kubelet health probes from the node are not affected. A new pod is let through a moment after it starts (the controller first adds its address), so a job that connects in its first second must wait for its target: the backup dump waits for `pg_isready` (found on 23 Dec: the first backup under the rules was refused).
