@@ -16,3 +16,4 @@ resources:
   - notification-service
   - frontend
   - ingress.yaml
+  - network-policies.yaml          # default deny + allowed paths (#660692, DR-33)

@@ -1,0 +1,162 @@
+# Network policies (#660692, DR-33): nothing reachable that need not be.
+# 1. default-deny blocks every connection into and out of every pod in the namespace;
+# 2. the policies below open only the paths the app really uses (policies add up).
+# Paths: Traefik -> frontend -> member/membership/class/notification -> postgres / redis;
+# class-service -> membership-service; Prometheus (namespace monitoring) -> metrics ports.
+# PROD-only paths (jobs, exporters, AWS) are in deploy/overlays/prod/network-policies-prod.yaml.
+# Enforced by the network policy controller built into k3s (kube-router). Check: scripts/netpol-check.sh
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-prometheus-scrape
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+      ports:                       # service /metrics and the PROD exporters
+        - { port: 8001 }
+        - { port: 8002 }
+        - { port: 8003 }
+        - { port: 8004 }
+        - { port: 9187 }
+        - { port: 9121 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: frontend
+spec:
+  podSelector: { matchLabels: { app: frontend } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: traefik } }
+        - podSelector: { matchLabels: { app: data-generator } }   # PROD generator uses the same path as members
+      ports: [{ port: 8080 }]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app: member-service } } }]
+      ports: [{ port: 8001 }]
+    - to: [{ podSelector: { matchLabels: { app: membership-service } } }]
+      ports: [{ port: 8002 }]
+    - to: [{ podSelector: { matchLabels: { app: class-service } } }]
+      ports: [{ port: 8003 }]
+    - to: [{ podSelector: { matchLabels: { app: notification-service } } }]
+      ports: [{ port: 8004 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: member-service
+spec:
+  podSelector: { matchLabels: { app: member-service } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app: frontend } } }]
+      ports: [{ port: 8001 }]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app: postgres } } }]
+      ports: [{ port: 5432 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: membership-service
+spec:
+  podSelector: { matchLabels: { app: membership-service } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: frontend } }
+        - podSelector: { matchLabels: { app: class-service } }    # booking checks the membership
+      ports: [{ port: 8002 }]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app: postgres } } }]
+      ports: [{ port: 5432 }]
+    - to: [{ podSelector: { matchLabels: { app: redis } } }]
+      ports: [{ port: 6379 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: class-service
+spec:
+  podSelector: { matchLabels: { app: class-service } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app: frontend } } }]
+      ports: [{ port: 8003 }]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app: postgres } } }]
+      ports: [{ port: 5432 }]
+    - to: [{ podSelector: { matchLabels: { app: redis } } }]
+      ports: [{ port: 6379 }]
+    - to: [{ podSelector: { matchLabels: { app: membership-service } } }]
+      ports: [{ port: 8002 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: notification-service
+spec:
+  podSelector: { matchLabels: { app: notification-service } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app: frontend } } }]
+      ports: [{ port: 8004 }]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app: redis } } }]
+      ports: [{ port: 6379 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres
+spec:
+  podSelector: { matchLabels: { app: postgres } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: member-service } }
+        - podSelector: { matchLabels: { app: membership-service } }
+        - podSelector: { matchLabels: { app: class-service } }
+      ports: [{ port: 5432 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis
+spec:
+  podSelector: { matchLabels: { app: redis } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: membership-service } }
+        - podSelector: { matchLabels: { app: class-service } }
+        - podSelector: { matchLabels: { app: notification-service } }
+      ports: [{ port: 6379 }]
