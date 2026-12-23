@@ -64,6 +64,8 @@ spec:
               args:
                 - |
                   set -eu
+                  # a new pod gets through the network policies a moment after it starts (DR-33): wait for PostgreSQL
+                  for i in $(seq 1 30); do pg_isready -q -t 2 && break; echo "waiting for PostgreSQL ($i)"; sleep 2; done
                   out=/backup/$(date +%Y-%m-%d)
                   mkdir -p "$out"
                   for db in members_db billing_db classes_db; do
