@@ -1,6 +1,6 @@
 # FitOps cost log
 
-What FitOps costs on AWS, measured with Cost Explorer. The account is **shared** with other trainees, so every query filters on the tag **`Owner=trainee-30251`**. The full Cost Report follows on 23 Dec (#660694).
+What FitOps costs on AWS, measured with Cost Explorer. The account is **shared** with other trainees, so every query filters on the tag **`Owner=trainee-30251`**. The full Cost Report: [05-cost-report.md](05-cost-report.md) (#660694).
 
 ## How the numbers are taken
 
@@ -68,3 +68,9 @@ Per day:
 - Monitoring (17 Dec) and the Jenkins pipeline added **no AWS cost**: monitoring runs on the same server, and Jenkins runs in the DEV VM on the laptop.
 
 **Forecast to handover (29 Dec):** 7 more working days × $0.38 + 5 stopped days × $0.09 ≈ **$3.10**, so about **$5 in total** for the whole project, plus the untagged items above. Everything is destroyed at handover.
+
+### 23 Dec 2026, for the Cost Report (#660694)
+
+- **Total 1–22 Dec: $3.47** tagged (EC2 compute 1.93, disk 1.10, CPU credits 0.42, ECR 0.02, S3 0.002), plus about $0.39 for the public IPv4 address.
+- Working days since 17 Dec cost $0.43–0.51: CPU credits above the t3a baseline since the monitoring stack and the drills. Stopped days still $0.09.
+- Per month: about $12.70 as scheduled, about $24.40 if run 24/7. Project total to handover: about $6.60. Details in [05-cost-report.md](05-cost-report.md).
