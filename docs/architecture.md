@@ -51,7 +51,7 @@ Every service has `/healthz`, `/readyz`, `/metrics` and `/version`, logs JSON, r
 | Secrets | `.env` (git-ignored) | Git-ignored file on the laptop | Parameter Store → External Secrets |
 | Replicas | 1 | 1 | 2 for stateless services |
 | Address | http://localhost:8080 | http://192.168.56.10 | http://&lt;public IP&gt; |
-| Hours | On demand | On demand | Mon–Fri 09:00–18:30 Dhaka |
+| Hours | On demand | On demand | Mon–Fri 07:45–19:30 Dhaka (DR-35) |
 
 DEV and PROD run the **same manifests** and the **same image digests**; only the overlay differs (replicas, resources, schedules).
 
@@ -149,8 +149,8 @@ Database changes are **additive only** (add columns and tables; remove them in a
 
 ```mermaid
 flowchart LR
-  gen["Generator CronJob<br/>hourly 10:00–16:00"] --> app["FitOps"] --> pg[("PostgreSQL")]
-  pg --> exp["Export CronJob 16:30<br/>rows changed since last export"]
+  gen["Generator CronJob<br/>hourly 09:00–18:00"] --> app["FitOps"] --> pg[("PostgreSQL")]
+  pg --> exp["Export CronJob 18:30<br/>rows changed since last export"]
   exp --> raw[("S3 data-raw")]
   exp --> vol["Databricks volume"] --> job["fitops-daily job<br/>bronze → silver → checks → gold"]
   job --> dash["Dashboard for the gym"]

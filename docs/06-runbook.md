@@ -1,8 +1,36 @@
 # FitOps Runbook
 
-**Version:** 1.9 · **Date:** 2026-12-22 · Added 4.18 (restore test, restore-if-empty); 4.9 and 4.15 updated. 1.8: Added 4.17 (daily export and business report). 1.7: added 4.15 and 4.16 (backups, CloudWatch and the outside probe). 1.6: Added 4.13 (SLO, alerts, alert drill, paused Helm upgrades); 4.12: KUBECONFIG for flux. 1.5: added 4.11 (releases) and 4.12 (monitoring)
+**Version:** 2.0 · **Date:** 2026-12-23 · Final version for handover: quick reference, 4.19 network policies, 4.20 daily operation, 4.21 security and cost checks, 4.22 demo day and handover; 4.12 and 4.13 updated for DR-34 (monitoring back, Grafana only when needed); 4.9, 4.14 and 4.15 updated. 1.9: Added 4.18 (restore test, restore-if-empty); 4.9 and 4.15 updated. 1.8: Added 4.17 (daily export and business report). 1.7: added 4.15 and 4.16 (backups, CloudWatch and the outside probe). 1.6: Added 4.13 (SLO, alerts, alert drill, paused Helm upgrades); 4.12: KUBECONFIG for flux. 1.5: added 4.11 (releases) and 4.12 (monitoring)
 
-How to run and operate FitOps from this repository, step by step. Each procedure lists what you need, the exact commands, and how to check it worked. New sections are added as each part of the platform is built.
+How to run and operate FitOps from this repository, step by step. Each procedure lists what you need, the exact commands, and how to check it worked. It is written so that another engineer can run the platform without me.
+
+## Quick reference
+
+| I need to… | Go to |
+| --- | --- |
+| Check PROD in the morning and evening | 4.20 |
+| Open a shell on PROD | 4.6 (`bash scripts/prod-shell.sh`, then `sudo -i`, `export KUBECONFIG=/etc/rancher/k3s/k3s.yaml`) |
+| Find the PROD address | `bash scripts/prod-url.sh` (it changes at every start, DR-15) |
+| Release a change, roll back | 4.11 |
+| Work late, skip a holiday, start or stop by hand | 4.7 |
+| See dashboards, check alerts | 4.12, 4.13 |
+| An alert e-mail arrived | 4.13 (table "First thing to do"), then 4.14 |
+| A job failed (backup, restore test, export, generator) | 4.15, 4.18, 4.17, 4.8 |
+| Add a new service, job or connection | 4.19 (network policy in the same PR) |
+| Restore data, rebuild PROD | 4.15, 4.18, 4.9; Recovery Plan (`07-recovery-plan.md`) |
+| Run the security review or the cost check again | 4.21 |
+| Demo day, handover, destroy | 4.22 |
+| Why something is built this way | decision records `docs/adr/README.md` (DR-1 to DR-36) |
+
+| Every working day (Dhaka) | What happens by itself |
+| --- | --- |
+| 07:45 | PROD starts (DR-35); FitOps answers 2 to 4 min later |
+| 08:00 to 19:25 | Outside probe every 5 min (4.16) |
+| 09:00 to 18:00, hourly | Data generator (4.8) |
+| 18:30 | Daily export and Databricks job (4.17) |
+| 18:45 | Database backup to S3 (4.15) |
+| 19:00 | Restore test of that backup (4.18) |
+| 19:30 | PROD stops (every day) |
 
 ## Prerequisites
 
@@ -625,7 +653,7 @@ First-boot log on the server: `sudo tail -40 /var/log/fitops-cloud-init.log` (en
 
 ### 4.7 Daily schedule (start 07:45, stop 19:30)
 
-EventBridge Scheduler starts the server Monday to Friday at 07:45 and stops it every day at 19:30 (Dhaka time), around office hours 08:00–19:00, group `trainee-30251-fitops-schedules`. After a start FitOps comes back by itself in 2–4 min; **the public IP changes**, so use `prod-url.sh`.
+EventBridge Scheduler starts the server Monday to Friday at 07:45 and stops it every day at 19:30 (Dhaka time), around office hours 08:00–19:00, group `trainee-30251-fitops-schedules` (DR-35). It saves about 48% of the monthly cost (Cost Report). After a start FitOps comes back by itself in 2–4 min; **the public IP changes**, so use `prod-url.sh`.
 
 | I want to… | Do this (in `infra/terraform/prod`) |
 | --- | --- |
@@ -657,7 +685,9 @@ terraform destroy -auto-approve
 cd ../../..
 { date; ( cd infra/terraform/prod && terraform apply -auto-approve ); bash scripts/wait-prod.sh; date; } 2>&1 | tee ~/rebuild-apply.log
 ```
-Secrets, images and state survive (they are outside this stack). The database comes back by itself from the newest backup (restore-if-empty, DR-32, 4.18); take a manual backup just before. Measured on 10 Dec 2026: about 3 min 40 s (apply 34 s, then the site answered after 3 min 5 s; see #660653).
+Secrets, images and state survive (they are outside this stack). The database comes back by itself from the newest backup (restore-if-empty, DR-32, 4.18); take a manual backup just before. Measured on 22 Dec 2026 with restore-if-empty: 6 min 5 s from destroy to PROD READY, 0 rows lost (Recovery Test Report R2; first measured on 10 Dec without data: about 3 min 40 s, #660653).
+
+Monitoring is **not** installed by a rebuild: the chart is paused in Git (DR-28). Install it later, when the app has run calmly for at least 15 min and `free -m` shows more than 1.5 GB available, never together with the rebuild (on 22 Dec that overloaded the server). Follow 4.12 "Monitoring on a new server". Then run `netpol-check.sh` (4.19) and install the CloudWatch agent (4.16).
 
 ### 4.10 Tags and names
 
@@ -697,11 +727,38 @@ kubectl -n fitops-prod top pods
 
 PROD only, namespace `monitoring`, installed by Flux: Kustomization `monitoring` (`./monitoring/prod/stack`, the kube-prometheus-stack chart) and then `monitoring-config` (`./monitoring/prod/config`, what to scrape and the dashboards). See DR-26.
 
+**How it runs now (DR-34, since 23 Dec):** Prometheus, Alertmanager, the operator, kube-state-metrics and node-exporter run all the time (about 410 MB). **Grafana is at 0** and is started only while someone looks at dashboards, because it needs about 350 MB and pushed the server into swap. The HelmRelease stays suspended (DR-28); its message "Running 'upgrade' action" is old and does nothing.
+
+**Grafana on and off** (SSM shell, as root):
+```bash
+free -m | awk '/Mem/{print "available MB:", $7}'                  # over 850 MB before starting Grafana
+kubectl -n monitoring scale deploy kube-prometheus-stack-grafana --replicas=1
+kubectl -n monitoring rollout status deploy kube-prometheus-stack-grafana --timeout=180s
+# ... use it (prod-ui.sh grafana on the laptop) ...
+kubectl -n monitoring scale deploy kube-prometheus-stack-grafana --replicas=0     # always afterwards
+```
+
+**Monitoring at 0, bring it back** (after incident I1 or a stop rule), one part at a time, watching memory:
+```bash
+kubectl -n fitops-prod get pods        # all app pods 1/1 first; no release or rebuild running
+free -m                                # more than 1.2 GB available
+kubectl -n monitoring scale deploy kube-prometheus-stack-kube-state-metrics --replicas=1
+kubectl -n monitoring scale deploy kube-prometheus-stack-operator --replicas=1   # starts Prometheus and Alertmanager
+for i in $(seq 1 12); do echo "$(date +%T) available=$(free -m | awk '/Mem/{print $7}')MB load=$(cut -d' ' -f1 /proc/loadavg)"; kubectl -n monitoring get pods --no-headers | awk '{print "   ", $1, $2, $3}'; sleep 15; done
+```
+Expected (measured 23 Dec): Prometheus and Alertmanager `2/2` in about 35 s; available settles near 1,000 MB; load back under 1 within 3 min. **Stop rule:** under 600 MB available or a load above 4 that does not fall: Ctrl+C, then
+```bash
+kubectl -n monitoring scale deploy kube-prometheus-stack-operator --replicas=0
+kubectl -n monitoring scale sts prometheus-kube-prometheus-stack-prometheus alertmanager-kube-prometheus-stack-alertmanager --replicas=0
+```
+
+**Monitoring on a new server** (after 4.9; the parts do not exist yet, so Helm must install them once): at a calm time (no job in the next 30 min, app calm for 15 min, more than 1.5 GB available), PR `suspend: false` in `monitoring/prod/stack/kube-prometheus-stack.yaml`, watch with the loop above, scale Grafana to 0 as soon as it exists, then PR `suspend: true`. If the stop rule hits: `flux suspend helmrelease kube-prometheus-stack -n monitoring`, scale everything in `monitoring` to 0, and PR `suspend: true` (Recovery Plan failure 10).
+
 | Part | What it does | Reach it |
 | --- | --- | --- |
 | Prometheus | Scrapes every 30 s; keeps 3 days or 3 GB | `bash scripts/prod-ui.sh prometheus` → http://localhost:9090 |
 | Alertmanager | E-mails FitOps alerts through SNS (section 4.13) | `bash scripts/prod-ui.sh alertmanager` → http://localhost:9093 |
-| Grafana | Dashboards; folder **FitOps** = Services, SLO, Cluster, PostgreSQL, Redis | `bash scripts/prod-ui.sh grafana` → http://localhost:3000, user `admin` |
+| Grafana | Dashboards; folder **FitOps** = Services, SLO, Cluster, PostgreSQL, Redis. At 0 unless needed (above) | scale to 1, then `bash scripts/prod-ui.sh grafana` → http://localhost:3000, user `admin` |
 
 `prod-ui.sh` opens an SSM port-forwarding tunnel (document `AWS-StartPortForwardingSession`) to the UI's NodePort on the server's 127.0.0.1. The security group stays port 80 only. Keep the window open while you use the page; Ctrl+C closes it. (`...ToRemoteHost` is not allowed for my IAM user.)
 
@@ -742,6 +799,7 @@ Chart values (`monitoring/prod/stack/kube-prometheus-stack.yaml`) are **not** ap
 | --- | --- | --- |
 | `monitoring` not Ready | `kubectl -n monitoring describe helmrelease kube-prometheus-stack` | Read the last event; image pulls or a timeout usually pass on the next try (3 retries) |
 | `monitoring-config`: `no matches for kind ServiceMonitor` | `monitoring` not Ready yet | Wait for it; `flux reconcile kustomization monitoring-config -n flux-system` |
+| Grafana page does not open, no Grafana pod | Grafana is at 0 on purpose (DR-34) | Scale it to 1 (above), wait for `rolled out` |
 | Grafana pod `CreateContainerConfigError` | `kubectl -n monitoring get externalsecret grafana-admin` | Parameter missing: `bash scripts/set-secrets.sh` |
 | A target is `down` | Prometheus → Status → Target health shows the error | Pod not Ready, wrong port name, or no `/metrics` |
 | Tunnel opens, but the page is empty or reset | In the SSM shell: `curl -sI http://127.0.0.1:30300/login` | Grafana pod not Running, or the NodePort doesn't answer on 127.0.0.1 |
@@ -800,7 +858,7 @@ flux resume kustomization apps -n flux-system            # restore = Flux applie
 kubectl -n fitops-prod rollout status deploy/notification-service
 # ~3–5 min: [RESOLVED] ...
 ```
-Never leave `apps` suspended: check with `flux get kustomizations` that `apps` says `SUSPENDED False`.
+Never leave `apps` suspended: check with `flux get kustomizations` that `apps` says `SUSPENDED False`. While `apps` is suspended, a release does not reach PROD.
 
 **Memory and the paused chart (DR-28):**
 - The monitoring HelmRelease has `suspend: true` in Git: Flux makes no Helm change on PROD, because one Helm upgrade overloaded the 4 GB server on 17 Dec.
@@ -808,8 +866,9 @@ Never leave `apps` suspended: check with `flux get kustomizations` that `apps` s
   ```bash
   kubectl -n monitoring scale deploy kube-prometheus-stack-grafana --replicas=0   # later: --replicas=1
   ```
-- If the server gets slow: scale Grafana to 0 first, then look (`uptime`, `free -m`).
-- **Full rebuild of PROD:** set `suspend: false` in `monitoring/prod/stack/kube-prometheus-stack.yaml` (PR) so Flux installs the chart on the new server, then back to `true`.
+- Grafana is normally at 0 (DR-34); it is the first thing to stop if the server gets slow, then look (`uptime`, `free -m`).
+- **Full rebuild of PROD:** monitoring is installed later, on its own, as in 4.12 "Monitoring on a new server". Never together with the rebuild.
+- Last tested on 23 Dec 2026 after DR-34: test alert e-mailed (`[FIRING]` 14:40, `[RESOLVED]` 14:46).
 
 ### 4.14 If something goes wrong
 
@@ -825,6 +884,9 @@ Never leave `apps` suspended: check with `flux get kustomizations` that `apps` s
 | Services: `no pg_hba.conf entry` / `database "postgres" does not exist` | PostgreSQL first setup was interrupted | reset the empty volume: suspend `apps`, scale postgres to 0, delete PVC `data-postgres-0`, resume |
 | Server did not start in the morning | holiday switch on, or the start failed | `bash scripts/schedule-history.sh`; start by hand |
 | Generator job failed | FitOps not up yet at that hour | `kubectl -n fitops-prod logs job/<name>`; the next hour runs again |
+| A new job or connection fails with `Connection refused` or a timeout | No network policy allows that path (DR-33) | Add the path in `deploy/base/network-policies.yaml` or `deploy/overlays/prod/network-policies-prod.yaml` in a PR; check with `netpol-check.sh` (4.19) |
+| A job fails in its first second with `Connection refused`, later runs work | New pods are let through the policies a moment after they start | Make the job wait for its target first (as the backup does with `pg_isready`, DR-33) |
+| Server slow, swap in use, load above 4 | Memory full (often Grafana, or monitoring starting) | Scale Grafana to 0; if still slow, stop monitoring as in 4.12 (stop rule); Recovery Plan failure 10 |
 
 
 ### 4.15 Backups and restore
@@ -832,14 +894,12 @@ Never leave `apps` suspended: check with `flux get kustomizations` that `apps` s
 | What | Where | When | Kept |
 | --- | --- | --- | --- |
 | `pg_dump -Fc` of `members_db`, `billing_db`, `classes_db` + `globals.sql` (users, no passwords) + `SHA256SUMS` | `s3://trainee-30251-fitops-s3-backup/postgres/<YYYY-MM-DD>/` | CronJob `postgres-backup`, 18:45 Dhaka, Mon–Fri | 14 days (bucket lifecycle) |
-| Snapshot of the root disk `trainee-30251-fitops-ebs-root-01` | EC2 snapshots, tag `Name=trainee-30251-fitops-snap-root` | DLM, daily 19:00–20:00 Dhaka | last 3 |
+| Snapshot of the root disk | not taken: the academy policy denies `ec2:CreateSnapshot`; the snapshot Lambda is in code with its schedule off (DR-30 update) | – | – |
 
 Check (laptop, Git Bash, `AWS_PROFILE=fitops`):
 
 ```bash
 aws s3 ls s3://trainee-30251-fitops-s3-backup/postgres/ --recursive | tail -8
-aws ec2 describe-snapshots --owner-ids self --filters Name=tag:Owner,Values=trainee-30251 \
-  --query "Snapshots[].[SnapshotId,StartTime,State,VolumeSize]" --output table
 ```
 
 Run a backup now (SSM shell on PROD, `export KUBECONFIG=/etc/rancher/k3s/k3s.yaml`):
@@ -855,7 +915,7 @@ Restore one live database by hand (outline; the backups themselves are proven ev
 3. `pg_restore --clean --if-exists -d <db> /tmp/<db>.dump` inside the postgres pod as user `postgres`.
 4. Scale the service back to 2 and check `/api/...` and the dashboards.
 
-Whole disk lost: create a volume from the newest snapshot in the same Availability Zone, stop the server, swap the root volume, start (or rebuild with Terraform and restore the dumps).
+Whole disk lost: rebuild with Terraform (4.9); restore-if-empty brings the newest dumps back (4.18). There are no disk snapshots (above).
 
 If the backup job fails: `kubectl -n fitops-prod get jobs -l app=postgres-backup`, then the logs of `dump` (database, password) or `upload` (role, bucket). An `AccessDenied` in `upload` means role-backup or the node role's `sts:AssumeRole` is missing (`infra/terraform/prod/backup.tf`).
 
@@ -935,3 +995,91 @@ counts | diff /tmp/counts-before.txt - && echo "same rows as before"
 | `ERROR <db> was NOT restored` | That database was restored all-or-nothing and failed; it is empty | Restore it by hand (4.15) from the same backup |
 
 Restore one live database by hand: the outline in 4.15 still applies; the dump comes from the same `s3://trainee-30251-fitops-s3-backup/postgres/<date>/` folder that `restore-test` proves every evening.
+
+### 4.19 Network policies (#660692, DR-33)
+
+Inside `fitops-dev` and `fitops-prod` everything is denied by default; each component may only make the connections it needs. Kubelet health probes are not affected. Files: `deploy/base/network-policies.yaml` (10 policies, DEV and PROD) and `deploy/overlays/prod/network-policies-prod.yaml` (6 more, PROD only).
+
+| From | May reach |
+| --- | --- |
+| Traefik (kube-system), data-generator | frontend :8080 |
+| frontend | member :8001, membership :8002, class :8003, notification :8004 |
+| member-service | postgres :5432 |
+| membership-service | postgres :5432, redis :6379 |
+| class-service | postgres, redis, membership-service :8002 |
+| notification-service | redis :6379 |
+| postgres-backup, restore-test, daily-export, postgres-exporter | postgres :5432 |
+| redis-exporter | redis :6379 |
+| Prometheus (namespace `monitoring`) | metrics ports 8001–8004, 9187, 9121 |
+| every pod | DNS (CoreDNS) only |
+| postgres (`fetch-backup`), postgres-backup, restore-test, daily-export | the instance metadata 169.254.169.254:80 and HTTPS (443) outside the private ranges: the only pods that use AWS |
+
+**Check** (expected: `expected results: 14, unexpected: 0`; exit code 0):
+```bash
+# DEV, in the VM
+cd /vagrant && bash scripts/netpol-check.sh fitops-dev
+# PROD, SSM shell as root: the script must be on the server (kept across reboots and stop/start, lost on a rebuild);
+# to copy it: cat > /root/netpol-check.sh, paste the file, Ctrl+D
+bash /root/netpol-check.sh fitops-prod
+```
+
+**Add a new service, job or connection:** in the same PR, add an `ingress` rule on the target and an `egress` rule on the caller (labels `app: <name>`), add a line to `netpol-check.sh` if it is a main path, test on DEV with `kubectl -n fitops-dev apply -f deploy/base/network-policies.yaml` and the check, then merge. A blocked path shows as `Connection refused` or a timeout. A job that connects in its first second must wait for its target first (a new pod is let through a moment after it starts; the backup waits with `pg_isready`).
+
+### 4.20 Daily operation
+
+**Morning** (after 08:00, laptop and SSM shell):
+```bash
+bash scripts/prod-url.sh                                  # open it: the site loads, log in works
+bash scripts/prod-shell.sh                                # then: sudo -i; export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+uptime; free -m                                           # load under 1 when calm; available near 1,000 MB
+kubectl -n fitops-prod get pods | grep -v Completed       # every pod 1/1 Running
+flux get kustomizations                                   # every line True
+kubectl -n monitoring get pods                            # Prometheus and Alertmanager 2/2; no Grafana pod (normal)
+kubectl -n fitops-prod get jobs --sort-by=.metadata.creationTimestamp | tail -6
+                                                          # yesterday's export, backup and restore test: Complete
+```
+
+**Evening** (after 19:00, before the 19:30 stop):
+```bash
+kubectl -n fitops-prod get jobs --sort-by=.metadata.creationTimestamp | tail -4
+kubectl -n fitops-prod logs job/$(kubectl -n fitops-prod get jobs -l app=restore-test --sort-by=.metadata.creationTimestamp -o name | tail -1 | cut -d/ -f2) -c restore | tail -1
+                                                          # "... problems=0"
+```
+Also check the inbox: no `[FIRING]` mails from the day, or each one answered (4.13).
+
+| Not OK | Go to |
+| --- | --- |
+| Site does not load, pods not Ready | 4.14, then 4.13 table |
+| A job failed | 4.15 (backup), 4.18 (restore test), 4.17 (export), 4.8 (generator) |
+| Memory low, swap in use | 4.12 (Grafana to 0, stop rule) |
+| Server not started | 4.7 (`schedule-history.sh`, start by hand) |
+
+**Every Friday:** `bash scripts/check-tags.sh` (4.10), the cost check (4.21), the newest backups in S3 (4.15), and a Redmine note for the weekend stop.
+
+### 4.21 Security review and cost check
+
+| Check | How | Expected |
+| --- | --- | --- |
+| Secret scan, config scan, IAM and security group | Commands in `docs/09-security-review.md` section 6 (DEV VM and laptop, read-only) | 0 secrets; config findings only those decided in the review; IAM unchanged |
+| Cost | Commands in `docs/cost-log.md` and `docs/05-cost-report.md` section 7 (laptop) | A working day about $0.45–0.55, a stopped day about $0.09 |
+
+After a change to IAM, the security group or a new image, repeat the matching check and add a line to the review or the cost log.
+
+### 4.22 Demo day and handover
+
+**Demo (Tue 29 Dec, 08:00).** The scheduled start (07:45) is too close, so start PROD by hand:
+```bash
+# laptop, about 07:00
+export AWS_PROFILE=fitops MSYS_NO_PATHCONV=1
+aws ec2 start-instances --region ap-south-1 --instance-ids $(cd infra/terraform/prod && terraform output -raw instance_id)
+bash scripts/wait-prod.sh                                 # PROD READY
+bash scripts/prod-url.sh
+```
+Then the morning check (4.20). At about 07:40, Grafana to 1 (4.12) and open the tunnels you need (`prod-ui.sh grafana`, `prod-ui.sh alertmanager`). The 07:45 schedule finds the server running and changes nothing. Have the screenshots ready in case the live demo fails. After the demo, Grafana back to 0.
+
+**Handover, after the demo.** In this order; check every plan before applying, and touch only `trainee-30251` resources:
+1. Final manual backup (4.15) and `counts` saved (4.18).
+2. `cd infra/terraform/prod && terraform plan -destroy -no-color` (only the prod stack), then `terraform destroy`.
+3. Bootstrap stack (backups, images, raw data, state bucket): destroy only when the instructor confirms; it deletes the backups and images for good.
+4. Remove what Terraform did not create: the parameters under `/trainee-30251/fitops/` (`aws ssm delete-parameters`), the Flux deploy keys on GitHub (Settings → Deploy keys), the Databricks token, and the CI access key in Jenkins.
+5. Two days later, check Cost Explorer: no new daily cost (4.21).
