@@ -15,6 +15,7 @@ resources:
   - export-cronjob.yaml            # daily export to S3 raw and Databricks (#660684)
   - hpa.yaml                       # class-service 2-4 pods on CPU (#660670)
   - restore-test-cronjob.yaml       # restore the newest backup into scratch databases, 19:00 (#660689)
+  - network-policies-prod.yaml     # PROD-only paths: jobs, exporters, AWS metadata (#660692, DR-33)
 # ECR names follow the AWS guideline: trainee-30251-fitops-ecr-<service>.
 # scripts/push-images.sh replaces each "newTag"/"digest" line with the pushed image's digest.
 images:

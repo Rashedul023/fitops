@@ -1,0 +1,85 @@
+# PROD-only network paths (#660692, DR-33), on top of deploy/base/network-policies.yaml.
+# - jobs and exporters that read the database: postgres-backup, restore-test, daily-export
+#   (export + exporter-db-user), postgres-exporter; redis-exporter reads Redis;
+# - the generator reaches the app the way members do (frontend:8080);
+# - AWS: only the pods that use an AWS role may reach the instance metadata (IMDSv2, hop limit 2,
+#   169.254.169.254:80) and HTTPS outside the VPC (S3, STS, Databricks): postgres (init container
+#   fetch-backup), postgres-backup, restore-test, daily-export. Every other pod: no metadata, no internet.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-readers
+spec:
+  podSelector: { matchLabels: { app: postgres } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: postgres-backup } }
+        - podSelector: { matchLabels: { app: restore-test } }
+        - podSelector: { matchLabels: { app: daily-export } }
+        - podSelector: { matchLabels: { app: postgres-exporter } }
+      ports: [{ port: 5432 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: jobs-to-postgres
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app, operator: In, values: [postgres-backup, restore-test, daily-export, postgres-exporter] }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app: postgres } } }]
+      ports: [{ port: 5432 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis-exporter
+spec:
+  podSelector: { matchLabels: { app: redis-exporter } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app: redis } } }]
+      ports: [{ port: 6379 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis-from-exporter
+spec:
+  podSelector: { matchLabels: { app: redis } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app: redis-exporter } } }]
+      ports: [{ port: 6379 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: data-generator
+spec:
+  podSelector: { matchLabels: { app: data-generator } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app: frontend } } }]
+      ports: [{ port: 8080 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aws-access
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app, operator: In, values: [postgres, postgres-backup, restore-test, daily-export] }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ ipBlock: { cidr: 169.254.169.254/32 } }]          # instance metadata (IMDSv2 token + role)
+      ports: [{ protocol: TCP, port: 80 }]
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0                                      # S3, STS, Databricks over HTTPS
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16]
+      ports: [{ protocol: TCP, port: 443 }]

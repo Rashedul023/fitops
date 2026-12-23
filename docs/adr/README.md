@@ -33,3 +33,4 @@ One file per decision: problem, options, decision, why, consequences. New record
 | [DR-30](0030-backups.md) | Backups: pg_dump to S3 plus a daily disk snapshot | Accepted |
 | [DR-31](0031-daily-report-pipeline.md) | Daily report: incremental export from PROD, medallion job in Databricks | Accepted |
 | [DR-32](0032-restore-if-empty.md) | Restore-if-empty inside PostgreSQL's first start | Accepted |
+| [DR-33](0033-network-policies.md) | Network policies: default deny, app paths only, metadata only for AWS users | Accepted |
