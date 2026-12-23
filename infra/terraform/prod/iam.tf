@@ -82,22 +82,6 @@ data "aws_iam_policy_document" "node" {
     resources = ["*"]
   }
 
-  # Backups and daily exports (Week 4)
-  statement {
-    sid     = "OwnDataBuckets"
-    actions = ["s3:ListBucket", "s3:GetBucketLocation"]
-    resources = [
-      "arn:aws:s3:::${local.prefix}-s3-data-raw",
-    ]
-  }
-  statement {
-    sid     = "OwnDataObjects"
-    actions = ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"]
-    resources = [
-      "arn:aws:s3:::${local.prefix}-s3-data-raw/*",
-    ]
-  }
-
   # Alertmanager sends alerts to my topic (Week 3)
   statement {
     sid       = "PublishAlerts"

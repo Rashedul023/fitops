@@ -1,0 +1,833 @@
+
+Report Summary
+
+┌──────────────────────────────────────────────────┬────────────┬───────────────────┐
+│                      Target                      │    Type    │ Misconfigurations │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ clusters/dev/namespace.yaml                      │ kubernetes │         0         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ clusters/prod/apps.yaml                          │ kubernetes │         0         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ clusters/prod/monitoring.yaml                    │ kubernetes │         0         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ clusters/prod/namespace.yaml                     │ kubernetes │         0         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ clusters/prod/platform.yaml                      │ kubernetes │         0         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ frontend/Dockerfile                              │ dockerfile │         1         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ infra/terraform/bootstrap                        │ terraform  │         0         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ infra/terraform/bootstrap/ci.tf                  │ terraform  │         1         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ infra/terraform/bootstrap/ecr.tf                 │ terraform  │         8         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ infra/terraform/bootstrap/main.tf                │ terraform  │         6         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ infra/terraform/bootstrap/sns.tf                 │ terraform  │         1         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ infra/terraform/prod                             │ terraform  │         0         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ infra/terraform/prod/backup.tf                   │ terraform  │         2         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ infra/terraform/prod/network.tf                  │ terraform  │         3         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ infra/terraform/prod/observability.tf            │ terraform  │         3         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ infra/terraform/prod/probe.tf                    │ terraform  │         2         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ monitoring/prod/config/alert-rules.yaml          │ kubernetes │         0         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ monitoring/prod/config/alertmanager-config.yaml  │ kubernetes │         0         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ monitoring/prod/config/data-exporters.yaml       │ kubernetes │         4         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ monitoring/prod/config/service-monitors.yaml     │ kubernetes │         0         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ monitoring/prod/config/traefik-podmonitor.yaml   │ kubernetes │         0         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ monitoring/prod/stack/grafana-admin-secret.yaml  │ kubernetes │         0         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ monitoring/prod/stack/kube-prometheus-stack.yaml │ kubernetes │         0         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ monitoring/prod/stack/namespace.yaml             │ kubernetes │         0         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ platform/prod/external-secrets.yaml              │ kubernetes │         0         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ services/class-service/Dockerfile                │ dockerfile │         1         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ services/member-service/Dockerfile               │ dockerfile │         1         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ services/membership-service/Dockerfile           │ dockerfile │         1         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ services/notification-service/Dockerfile         │ dockerfile │         1         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ tools/exporter/Dockerfile                        │ dockerfile │         1         │
+├──────────────────────────────────────────────────┼────────────┼───────────────────┤
+│ tools/generator/Dockerfile                       │ dockerfile │         1         │
+└──────────────────────────────────────────────────┴────────────┴───────────────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+
+frontend/Dockerfile (dockerfile)
+================================
+Tests: 27 (SUCCESSES: 26, FAILURES: 1)
+Failures: 1 (UNKNOWN: 0, LOW: 1, MEDIUM: 0, HIGH: 0, CRITICAL: 0)
+
+DS-0026 (LOW): Add HEALTHCHECK instruction in your Dockerfile
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+You should add HEALTHCHECK instruction in your docker container images to perform the health check on running containers.
+
+See https://avd.aquasec.com/misconfig/ds-0026
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+infra/terraform/bootstrap/ci.tf (terraform)
+===========================================
+Tests: 1 (SUCCESSES: 0, FAILURES: 1)
+Failures: 1 (UNKNOWN: 0, LOW: 1, MEDIUM: 0, HIGH: 0, CRITICAL: 0)
+
+AWS-0143 (LOW): One or more policies are attached directly to a user
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+CIS recommends that you apply IAM policies directly to groups and roles but not users. Assigning privileges at the group or role level reduces the complexity of access management as the number of users grow. Reducing access management complexity might in turn reduce opportunity for a principal to inadvertently receive or retain excessive privileges.
+
+
+See https://avd.aquasec.com/misconfig/aws-0143
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ infra/terraform/bootstrap/ci.tf:32-41
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  32 ┌ resource "aws_iam_user" "ci" {
+  33 │   count                = var.ci_create_user ? 1 : 0
+  34 │   name                 = "${local.prefix}-user-ci"
+  35 │   permissions_boundary = local.ci_boundary_arn
+  36 │   force_destroy        = true # handover destroy also deletes its access key
+  37 │ 
+  38 │   tags = {
+  39 │     Name = "${local.prefix}-user-ci"
+  40 │   }
+  41 └ }
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+infra/terraform/bootstrap/ecr.tf (terraform)
+============================================
+Tests: 8 (SUCCESSES: 0, FAILURES: 8)
+Failures: 8 (UNKNOWN: 0, LOW: 8, MEDIUM: 0, HIGH: 0, CRITICAL: 0)
+
+AWS-0033 (LOW): Repository is not encrypted using KMS.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Images in the ECR repository are encrypted by default using AWS managed encryption keys. To increase control of the encryption and control the management of factors like key rotation, use a Customer Managed Key.
+
+
+See https://avd.aquasec.com/misconfig/aws-0033
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ infra/terraform/bootstrap/ecr.tf:20
+   via infra/terraform/bootstrap/ecr.tf:19-21 (encryption_configuration)
+    via infra/terraform/bootstrap/ecr.tf:9-26 (aws_ecr_repository.this["backup"])
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   9   resource "aws_ecr_repository" "this" {
+  ..   
+  20 [     encryption_type = "AES256"
+  ..   
+  26   }
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+AWS-0033 (LOW): Repository is not encrypted using KMS.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Images in the ECR repository are encrypted by default using AWS managed encryption keys. To increase control of the encryption and control the management of factors like key rotation, use a Customer Managed Key.
+
+
+See https://avd.aquasec.com/misconfig/aws-0033
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ infra/terraform/bootstrap/ecr.tf:20
+   via infra/terraform/bootstrap/ecr.tf:19-21 (encryption_configuration)
+    via infra/terraform/bootstrap/ecr.tf:9-26 (aws_ecr_repository.this["class-service"])
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   9   resource "aws_ecr_repository" "this" {
+  ..   
+  20 [     encryption_type = "AES256"
+  ..   
+  26   }
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+AWS-0033 (LOW): Repository is not encrypted using KMS.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Images in the ECR repository are encrypted by default using AWS managed encryption keys. To increase control of the encryption and control the management of factors like key rotation, use a Customer Managed Key.
+
+
+See https://avd.aquasec.com/misconfig/aws-0033
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ infra/terraform/bootstrap/ecr.tf:20
+   via infra/terraform/bootstrap/ecr.tf:19-21 (encryption_configuration)
+    via infra/terraform/bootstrap/ecr.tf:9-26 (aws_ecr_repository.this["exporter"])
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   9   resource "aws_ecr_repository" "this" {
+  ..   
+  20 [     encryption_type = "AES256"
+  ..   
+  26   }
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+AWS-0033 (LOW): Repository is not encrypted using KMS.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Images in the ECR repository are encrypted by default using AWS managed encryption keys. To increase control of the encryption and control the management of factors like key rotation, use a Customer Managed Key.
+
+
+See https://avd.aquasec.com/misconfig/aws-0033
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ infra/terraform/bootstrap/ecr.tf:20
+   via infra/terraform/bootstrap/ecr.tf:19-21 (encryption_configuration)
+    via infra/terraform/bootstrap/ecr.tf:9-26 (aws_ecr_repository.this["frontend"])
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   9   resource "aws_ecr_repository" "this" {
+  ..   
+  20 [     encryption_type = "AES256"
+  ..   
+  26   }
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+AWS-0033 (LOW): Repository is not encrypted using KMS.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Images in the ECR repository are encrypted by default using AWS managed encryption keys. To increase control of the encryption and control the management of factors like key rotation, use a Customer Managed Key.
+
+
+See https://avd.aquasec.com/misconfig/aws-0033
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ infra/terraform/bootstrap/ecr.tf:20
+   via infra/terraform/bootstrap/ecr.tf:19-21 (encryption_configuration)
+    via infra/terraform/bootstrap/ecr.tf:9-26 (aws_ecr_repository.this["generator"])
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   9   resource "aws_ecr_repository" "this" {
+  ..   
+  20 [     encryption_type = "AES256"
+  ..   
+  26   }
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+AWS-0033 (LOW): Repository is not encrypted using KMS.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Images in the ECR repository are encrypted by default using AWS managed encryption keys. To increase control of the encryption and control the management of factors like key rotation, use a Customer Managed Key.
+
+
+See https://avd.aquasec.com/misconfig/aws-0033
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ infra/terraform/bootstrap/ecr.tf:20
+   via infra/terraform/bootstrap/ecr.tf:19-21 (encryption_configuration)
+    via infra/terraform/bootstrap/ecr.tf:9-26 (aws_ecr_repository.this["member-service"])
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   9   resource "aws_ecr_repository" "this" {
+  ..   
+  20 [     encryption_type = "AES256"
+  ..   
+  26   }
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+AWS-0033 (LOW): Repository is not encrypted using KMS.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Images in the ECR repository are encrypted by default using AWS managed encryption keys. To increase control of the encryption and control the management of factors like key rotation, use a Customer Managed Key.
+
+
+See https://avd.aquasec.com/misconfig/aws-0033
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ infra/terraform/bootstrap/ecr.tf:20
+   via infra/terraform/bootstrap/ecr.tf:19-21 (encryption_configuration)
+    via infra/terraform/bootstrap/ecr.tf:9-26 (aws_ecr_repository.this["membership-service"])
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   9   resource "aws_ecr_repository" "this" {
+  ..   
+  20 [     encryption_type = "AES256"
+  ..   
+  26   }
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+AWS-0033 (LOW): Repository is not encrypted using KMS.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Images in the ECR repository are encrypted by default using AWS managed encryption keys. To increase control of the encryption and control the management of factors like key rotation, use a Customer Managed Key.
+
+
+See https://avd.aquasec.com/misconfig/aws-0033
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ infra/terraform/bootstrap/ecr.tf:20
+   via infra/terraform/bootstrap/ecr.tf:19-21 (encryption_configuration)
+    via infra/terraform/bootstrap/ecr.tf:9-26 (aws_ecr_repository.this["notification-service"])
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   9   resource "aws_ecr_repository" "this" {
+  ..   
+  20 [     encryption_type = "AES256"
+  ..   
+  26   }
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+infra/terraform/bootstrap/main.tf (terraform)
+=============================================
+Tests: 6 (SUCCESSES: 0, FAILURES: 6)
+Failures: 6 (UNKNOWN: 0, LOW: 3, MEDIUM: 0, HIGH: 3, CRITICAL: 0)
+
+AWS-0089 (LOW): Bucket has logging disabled
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Ensures S3 bucket logging is enabled for S3 buckets
+
+See https://avd.aquasec.com/misconfig/aws-0089
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ infra/terraform/bootstrap/main.tf:11-19
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  11 ┌ resource "aws_s3_bucket" "this" {
+  12 │   for_each      = local.buckets
+  13 │   bucket        = "${local.prefix}-s3-${each.key}"
+  14 │   force_destroy = true # allows terraform destroy at handover (empties the bucket first)
+  15 │ 
+  16 │   tags = {
+  17 │     Name = "${local.prefix}-s3-${each.key}"
+  18 │   }
+  19 └ }
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+AWS-0089 (LOW): Bucket has logging disabled
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Ensures S3 bucket logging is enabled for S3 buckets
+
+See https://avd.aquasec.com/misconfig/aws-0089
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ infra/terraform/bootstrap/main.tf:11-19
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  11 ┌ resource "aws_s3_bucket" "this" {
+  12 │   for_each      = local.buckets
+  13 │   bucket        = "${local.prefix}-s3-${each.key}"
+  14 │   force_destroy = true # allows terraform destroy at handover (empties the bucket first)
+  15 │ 
+  16 │   tags = {
+  17 │     Name = "${local.prefix}-s3-${each.key}"
+  18 │   }
+  19 └ }
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+AWS-0089 (LOW): Bucket has logging disabled
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Ensures S3 bucket logging is enabled for S3 buckets
+
+See https://avd.aquasec.com/misconfig/aws-0089
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ infra/terraform/bootstrap/main.tf:11-19
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  11 ┌ resource "aws_s3_bucket" "this" {
+  12 │   for_each      = local.buckets
+  13 │   bucket        = "${local.prefix}-s3-${each.key}"
+  14 │   force_destroy = true # allows terraform destroy at handover (empties the bucket first)
+  15 │ 
+  16 │   tags = {
+  17 │     Name = "${local.prefix}-s3-${each.key}"
+  18 │   }
+  19 └ }
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+AWS-0132 (HIGH): Bucket does not encrypt data with a customer managed key.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Encryption using AWS keys provides protection for your S3 buckets. To gain greater control over encryption, such as key rotation, access policies, and auditability, use customer managed keys (CMKs) with SSE-KMS.
+Note that SSE-KMS is not supported for S3 server access logging destination buckets; in such cases, use SSE-S3 instead.
+
+
+See https://avd.aquasec.com/misconfig/aws-0132
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ infra/terraform/bootstrap/main.tf:30-38
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  30 ┌ resource "aws_s3_bucket_server_side_encryption_configuration" "this" {
+  31 │   for_each = aws_s3_bucket.this
+  32 │   bucket   = each.value.id
+  33 │   rule {
+  34 │     apply_server_side_encryption_by_default {
+  35 │       sse_algorithm = "AES256"
+  36 │     }
+  37 │   }
+  38 └ }
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+AWS-0132 (HIGH): Bucket does not encrypt data with a customer managed key.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Encryption using AWS keys provides protection for your S3 buckets. To gain greater control over encryption, such as key rotation, access policies, and auditability, use customer managed keys (CMKs) with SSE-KMS.
+Note that SSE-KMS is not supported for S3 server access logging destination buckets; in such cases, use SSE-S3 instead.
+
+
+See https://avd.aquasec.com/misconfig/aws-0132
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ infra/terraform/bootstrap/main.tf:30-38
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  30 ┌ resource "aws_s3_bucket_server_side_encryption_configuration" "this" {
+  31 │   for_each = aws_s3_bucket.this
+  32 │   bucket   = each.value.id
+  33 │   rule {
+  34 │     apply_server_side_encryption_by_default {
+  35 │       sse_algorithm = "AES256"
+  36 │     }
+  37 │   }
+  38 └ }
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+AWS-0132 (HIGH): Bucket does not encrypt data with a customer managed key.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Encryption using AWS keys provides protection for your S3 buckets. To gain greater control over encryption, such as key rotation, access policies, and auditability, use customer managed keys (CMKs) with SSE-KMS.
+Note that SSE-KMS is not supported for S3 server access logging destination buckets; in such cases, use SSE-S3 instead.
+
+
+See https://avd.aquasec.com/misconfig/aws-0132
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ infra/terraform/bootstrap/main.tf:30-38
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  30 ┌ resource "aws_s3_bucket_server_side_encryption_configuration" "this" {
+  31 │   for_each = aws_s3_bucket.this
+  32 │   bucket   = each.value.id
+  33 │   rule {
+  34 │     apply_server_side_encryption_by_default {
+  35 │       sse_algorithm = "AES256"
+  36 │     }
+  37 │   }
+  38 └ }
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+infra/terraform/bootstrap/sns.tf (terraform)
+============================================
+Tests: 1 (SUCCESSES: 0, FAILURES: 1)
+Failures: 1 (UNKNOWN: 0, LOW: 0, MEDIUM: 0, HIGH: 1, CRITICAL: 0)
+
+AWS-0095 (HIGH): Topic does not have encryption enabled.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Topics should be encrypted to protect their contents.
+
+
+See https://avd.aquasec.com/misconfig/aws-0095
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ infra/terraform/bootstrap/sns.tf:2-8
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   2 ┌ resource "aws_sns_topic" "alerts" {
+   3 │   name = "${local.prefix}-sns-alerts"
+   4 │ 
+   5 │   tags = {
+   6 │     Name = "${local.prefix}-sns-alerts"
+   7 │   }
+   8 └ }
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+infra/terraform/prod/backup.tf (terraform)
+==========================================
+Tests: 2 (SUCCESSES: 0, FAILURES: 2)
+Failures: 2 (UNKNOWN: 0, LOW: 2, MEDIUM: 0, HIGH: 0, CRITICAL: 0)
+
+AWS-0017 (LOW): Log group is not encrypted.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+CloudWatch log groups are encrypted by default, however, to get the full benefit of controlling key rotation and other KMS aspects a KMS CMK should be used.
+
+
+See https://avd.aquasec.com/misconfig/aws-0017
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ infra/terraform/prod/backup.tf:149-154
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 149 ┌ resource "aws_cloudwatch_log_group" "snapshot" {
+ 150 │   name              = "/aws/lambda/${local.prefix}-lambda-snapshot"
+ 151 │   retention_in_days = 7
+ 152 │ 
+ 153 │   tags = { Name = "/aws/lambda/${local.prefix}-lambda-snapshot" }
+ 154 └ }
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+AWS-0066 (LOW): Function does not have tracing enabled.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+X-Ray tracing enables end-to-end debugging and analysis of all function activity. This will allow for identifying bottlenecks, slow downs and timeouts.
+
+
+See https://avd.aquasec.com/misconfig/aws-0066
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ infra/terraform/prod/backup.tf:156-181
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 156 ┌ resource "aws_lambda_function" "snapshot" {
+ 157 │   function_name    = "${local.prefix}-lambda-snapshot"
+ 158 │   description      = "Daily snapshot of the FitOps PROD root disk - keep the newest 3"
+ 159 │   role             = aws_iam_role.snapshot.arn
+ 160 │   runtime          = "python3.13"
+ 161 │   handler          = "snapshot.handler"
+ 162 │   filename         = data.archive_file.snapshot.output_path
+ 163 │   source_code_hash = data.archive_file.snapshot.output_base64sha256
+ 164 └   timeout          = 60
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+infra/terraform/prod/network.tf (terraform)
+===========================================
+Tests: 3 (SUCCESSES: 0, FAILURES: 3)
+Failures: 3 (UNKNOWN: 0, LOW: 0, MEDIUM: 1, HIGH: 1, CRITICAL: 1)
+
+AWS-0104 (CRITICAL): Security group rule allows unrestricted egress to any IP address.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Opening up ports to connect out to the public internet is generally to be avoided. You should restrict access to IP addresses or ranges that are explicitly required where possible.
+
+
+See https://avd.aquasec.com/misconfig/aws-0104
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ infra/terraform/prod/network.tf:74
+   via infra/terraform/prod/network.tf:69-75 (egress)
+    via infra/terraform/prod/network.tf:56-80 (aws_security_group.app)
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  56   resource "aws_security_group" "app" {
+  ..   
+  74 [     cidr_blocks = ["0.0.0.0/0"]
+  ..   
+  80   }
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+AWS-0164 (HIGH): Subnet associates public IP address.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+You should limit the provision of public IP addresses for resources. Resources should not be exposed on the public internet, but should have access limited to consumers required for the function of your application.
+
+
+See https://avd.aquasec.com/misconfig/aws-0164
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ infra/terraform/prod/network.tf:26
+   via infra/terraform/prod/network.tf:22-31 (aws_subnet.public_a)
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  22   resource "aws_subnet" "public_a" {
+  23     vpc_id                  = aws_vpc.main.id
+  24     cidr_block              = var.public_subnet_cidr
+  25     availability_zone       = "${var.region}a"
+  26 [   map_public_ip_on_launch = true # the instance gets a public IP (it changes at every start, DR-15)
+  27   
+  28     tags = {
+  29       Name = "${local.prefix}-subnet-public-a"
+  30     }
+  31   }
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+AWS-0178 (MEDIUM): VPC does not have VPC Flow Logs enabled.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+VPC Flow Logs provide visibility into network traffic that traverses the VPC and can be used to detect anomalous traffic or insight during security workflows.
+
+
+See https://avd.aquasec.com/misconfig/aws-0178
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ infra/terraform/prod/network.tf:3-11
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   3 ┌ resource "aws_vpc" "main" {
+   4 │   cidr_block           = var.vpc_cidr
+   5 │   enable_dns_support   = true
+   6 │   enable_dns_hostnames = true # the instance gets a public DNS name too
+   7 │ 
+   8 │   tags = {
+   9 │     Name = "${local.prefix}-vpc-main"
+  10 │   }
+  11 └ }
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+infra/terraform/prod/observability.tf (terraform)
+=================================================
+Tests: 3 (SUCCESSES: 0, FAILURES: 3)
+Failures: 3 (UNKNOWN: 0, LOW: 3, MEDIUM: 0, HIGH: 0, CRITICAL: 0)
+
+AWS-0017 (LOW): Log group is not encrypted.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+CloudWatch log groups are encrypted by default, however, to get the full benefit of controlling key rotation and other KMS aspects a KMS CMK should be used.
+
+
+See https://avd.aquasec.com/misconfig/aws-0017
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ infra/terraform/prod/observability.tf:65-73
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  65 ┌ resource "aws_cloudwatch_log_group" "host" {
+  66 │   for_each          = local.log_groups
+  67 │   name              = "/${local.owner}/${var.project}/${each.key}"
+  68 │   retention_in_days = 7
+  69 │ 
+  70 │   tags = {
+  71 │     Name = "/${local.owner}/${var.project}/${each.key}"
+  72 │   }
+  73 └ }
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+AWS-0017 (LOW): Log group is not encrypted.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+CloudWatch log groups are encrypted by default, however, to get the full benefit of controlling key rotation and other KMS aspects a KMS CMK should be used.
+
+
+See https://avd.aquasec.com/misconfig/aws-0017
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ infra/terraform/prod/observability.tf:65-73
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  65 ┌ resource "aws_cloudwatch_log_group" "host" {
+  66 │   for_each          = local.log_groups
+  67 │   name              = "/${local.owner}/${var.project}/${each.key}"
+  68 │   retention_in_days = 7
+  69 │ 
+  70 │   tags = {
+  71 │     Name = "/${local.owner}/${var.project}/${each.key}"
+  72 │   }
+  73 └ }
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+AWS-0017 (LOW): Log group is not encrypted.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+CloudWatch log groups are encrypted by default, however, to get the full benefit of controlling key rotation and other KMS aspects a KMS CMK should be used.
+
+
+See https://avd.aquasec.com/misconfig/aws-0017
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ infra/terraform/prod/observability.tf:65-73
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  65 ┌ resource "aws_cloudwatch_log_group" "host" {
+  66 │   for_each          = local.log_groups
+  67 │   name              = "/${local.owner}/${var.project}/${each.key}"
+  68 │   retention_in_days = 7
+  69 │ 
+  70 │   tags = {
+  71 │     Name = "/${local.owner}/${var.project}/${each.key}"
+  72 │   }
+  73 └ }
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+infra/terraform/prod/probe.tf (terraform)
+=========================================
+Tests: 2 (SUCCESSES: 0, FAILURES: 2)
+Failures: 2 (UNKNOWN: 0, LOW: 2, MEDIUM: 0, HIGH: 0, CRITICAL: 0)
+
+AWS-0017 (LOW): Log group is not encrypted.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+CloudWatch log groups are encrypted by default, however, to get the full benefit of controlling key rotation and other KMS aspects a KMS CMK should be used.
+
+
+See https://avd.aquasec.com/misconfig/aws-0017
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ infra/terraform/prod/probe.tf:83-88
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  83 ┌ resource "aws_cloudwatch_log_group" "probe" {
+  84 │   name              = "/aws/lambda/${local.probe_name}"
+  85 │   retention_in_days = 7
+  86 │ 
+  87 │   tags = { Name = "/aws/lambda/${local.probe_name}" }
+  88 └ }
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+AWS-0066 (LOW): Function does not have tracing enabled.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+X-Ray tracing enables end-to-end debugging and analysis of all function activity. This will allow for identifying bottlenecks, slow downs and timeouts.
+
+
+See https://avd.aquasec.com/misconfig/aws-0066
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ infra/terraform/prod/probe.tf:90-115
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  90 ┌ resource "aws_lambda_function" "probe" {
+  91 │   function_name    = local.probe_name
+  92 │   description      = "FitOps external availability probe (site + API) every 5 min in service hours"
+  93 │   role             = aws_iam_role.probe.arn
+  94 │   runtime          = "python3.13"
+  95 │   handler          = "probe.handler"
+  96 │   filename         = data.archive_file.probe.output_path
+  97 │   source_code_hash = data.archive_file.probe.output_base64sha256
+  98 └   timeout          = 30
+  ..   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+monitoring/prod/config/data-exporters.yaml (kubernetes)
+=======================================================
+Tests: 101 (SUCCESSES: 97, FAILURES: 4)
+Failures: 4 (UNKNOWN: 0, LOW: 2, MEDIUM: 2, HIGH: 0, CRITICAL: 0)
+
+KSV-0011 (LOW): Container 'exporter' of Deployment 'postgres-exporter' should set 'resources.limits.cpu'
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Enforcing CPU limits prevents DoS via resource exhaustion.
+
+See https://avd.aquasec.com/misconfig/ksv-0011
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ monitoring/prod/config/data-exporters.yaml:29-48
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  29 ┌         - name: exporter
+  30 │           image: quay.io/prometheuscommunity/postgres-exporter:v0.19.1
+  31 │           args: ["--collector.postmaster"]   # off by default; gives pg_postmaster_start_time_seconds ("Up for")
+  32 │           ports: [{ name: metrics, containerPort: 9187 }]
+  33 │           env:
+  34 │             - { name: DATA_SOURCE_URI, value: "postgres:5432/postgres?sslmode=disable" }
+  35 │             - { name: DATA_SOURCE_USER, value: postgres }
+  36 │             - name: DATA_SOURCE_PASS
+  37 └               valueFrom: { secretKeyRef: { name: fitops-secrets, key: POSTGRES_PASSWORD } }
+  ..   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0011 (LOW): Container 'exporter' of Deployment 'redis-exporter' should set 'resources.limits.cpu'
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Enforcing CPU limits prevents DoS via resource exhaustion.
+
+See https://avd.aquasec.com/misconfig/ksv-0011
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ monitoring/prod/config/data-exporters.yaml:82-96
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  82 ┌         - name: exporter
+  83 │           image: oliver006/redis_exporter:v1.89.0
+  84 │           ports: [{ name: metrics, containerPort: 9121 }]
+  85 │           env:
+  86 │             - { name: REDIS_ADDR, value: "redis://redis:6379" }
+  87 │           readinessProbe:
+  88 │             httpGet: { path: /health, port: metrics }
+  89 │             periodSeconds: 30
+  90 └           resources:
+  ..   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0125 (MEDIUM): Container exporter in deployment postgres-exporter (namespace: fitops-prod) uses an image from an untrusted registry.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Ensure that all containers use images only from trusted registry domains.
+
+See https://avd.aquasec.com/misconfig/ksv-0125
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ monitoring/prod/config/data-exporters.yaml:29-48
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  29 ┌         - name: exporter
+  30 │           image: quay.io/prometheuscommunity/postgres-exporter:v0.19.1
+  31 │           args: ["--collector.postmaster"]   # off by default; gives pg_postmaster_start_time_seconds ("Up for")
+  32 │           ports: [{ name: metrics, containerPort: 9187 }]
+  33 │           env:
+  34 │             - { name: DATA_SOURCE_URI, value: "postgres:5432/postgres?sslmode=disable" }
+  35 │             - { name: DATA_SOURCE_USER, value: postgres }
+  36 │             - name: DATA_SOURCE_PASS
+  37 └               valueFrom: { secretKeyRef: { name: fitops-secrets, key: POSTGRES_PASSWORD } }
+  ..   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0125 (MEDIUM): Container exporter in deployment redis-exporter (namespace: fitops-prod) uses an image from an untrusted registry.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Ensure that all containers use images only from trusted registry domains.
+
+See https://avd.aquasec.com/misconfig/ksv-0125
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ monitoring/prod/config/data-exporters.yaml:82-96
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  82 ┌         - name: exporter
+  83 │           image: oliver006/redis_exporter:v1.89.0
+  84 │           ports: [{ name: metrics, containerPort: 9121 }]
+  85 │           env:
+  86 │             - { name: REDIS_ADDR, value: "redis://redis:6379" }
+  87 │           readinessProbe:
+  88 │             httpGet: { path: /health, port: metrics }
+  89 │             periodSeconds: 30
+  90 └           resources:
+  ..   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+services/class-service/Dockerfile (dockerfile)
+==============================================
+Tests: 27 (SUCCESSES: 26, FAILURES: 1)
+Failures: 1 (UNKNOWN: 0, LOW: 1, MEDIUM: 0, HIGH: 0, CRITICAL: 0)
+
+DS-0026 (LOW): Add HEALTHCHECK instruction in your Dockerfile
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+You should add HEALTHCHECK instruction in your docker container images to perform the health check on running containers.
+
+See https://avd.aquasec.com/misconfig/ds-0026
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+services/member-service/Dockerfile (dockerfile)
+===============================================
+Tests: 27 (SUCCESSES: 26, FAILURES: 1)
+Failures: 1 (UNKNOWN: 0, LOW: 1, MEDIUM: 0, HIGH: 0, CRITICAL: 0)
+
+DS-0026 (LOW): Add HEALTHCHECK instruction in your Dockerfile
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+You should add HEALTHCHECK instruction in your docker container images to perform the health check on running containers.
+
+See https://avd.aquasec.com/misconfig/ds-0026
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+services/membership-service/Dockerfile (dockerfile)
+===================================================
+Tests: 27 (SUCCESSES: 26, FAILURES: 1)
+Failures: 1 (UNKNOWN: 0, LOW: 1, MEDIUM: 0, HIGH: 0, CRITICAL: 0)
+
+DS-0026 (LOW): Add HEALTHCHECK instruction in your Dockerfile
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+You should add HEALTHCHECK instruction in your docker container images to perform the health check on running containers.
+
+See https://avd.aquasec.com/misconfig/ds-0026
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+services/notification-service/Dockerfile (dockerfile)
+=====================================================
+Tests: 27 (SUCCESSES: 26, FAILURES: 1)
+Failures: 1 (UNKNOWN: 0, LOW: 1, MEDIUM: 0, HIGH: 0, CRITICAL: 0)
+
+DS-0026 (LOW): Add HEALTHCHECK instruction in your Dockerfile
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+You should add HEALTHCHECK instruction in your docker container images to perform the health check on running containers.
+
+See https://avd.aquasec.com/misconfig/ds-0026
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+tools/exporter/Dockerfile (dockerfile)
+======================================
+Tests: 27 (SUCCESSES: 26, FAILURES: 1)
+Failures: 1 (UNKNOWN: 0, LOW: 1, MEDIUM: 0, HIGH: 0, CRITICAL: 0)
+
+DS-0026 (LOW): Add HEALTHCHECK instruction in your Dockerfile
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+You should add HEALTHCHECK instruction in your docker container images to perform the health check on running containers.
+
+See https://avd.aquasec.com/misconfig/ds-0026
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+tools/generator/Dockerfile (dockerfile)
+=======================================
+Tests: 27 (SUCCESSES: 26, FAILURES: 1)
+Failures: 1 (UNKNOWN: 0, LOW: 1, MEDIUM: 0, HIGH: 0, CRITICAL: 0)
+
+DS-0026 (LOW): Add HEALTHCHECK instruction in your Dockerfile
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+You should add HEALTHCHECK instruction in your docker container images to perform the health check on running containers.
+
+See https://avd.aquasec.com/misconfig/ds-0026
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+

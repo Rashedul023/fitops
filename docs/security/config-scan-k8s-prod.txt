@@ -1,0 +1,971 @@
+
+Report Summary
+
+┌──────────────────┬────────────┬───────────────────┐
+│      Target      │    Type    │ Misconfigurations │
+├──────────────────┼────────────┼───────────────────┤
+│ fitops-prod.yaml │ kubernetes │        46         │
+└──────────────────┴────────────┴───────────────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+
+fitops-prod.yaml (kubernetes)
+=============================
+Tests: 146 (SUCCESSES: 100, FAILURES: 46)
+Failures: 46 (UNKNOWN: 0, LOW: 40, MEDIUM: 4, HIGH: 2, CRITICAL: 0)
+
+KSV-0011 (LOW): Container 'class-service' of Deployment 'class-service' should set 'resources.limits.cpu'
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Enforcing CPU limits prevents DoS via resource exhaustion.
+
+See https://avd.aquasec.com/misconfig/ksv-0011
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:269-331
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 269 ┌       - env:
+ 270 │         - name: SERVICE_NAME
+ 271 │           value: class-service
+ 272 │         - name: JWT_SECRET
+ 273 │           valueFrom:
+ 274 │             secretKeyRef:
+ 275 │               key: JWT_SECRET
+ 276 │               name: fitops-secrets
+ 277 └         - name: PORT
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0011 (LOW): Container 'download' of CronJob 'restore-test' should set 'resources.limits.cpu'
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Enforcing CPU limits prevents DoS via resource exhaustion.
+
+See https://avd.aquasec.com/misconfig/ksv-0011
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:1386-1441
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+1386 ┌           - args:
+1387 │             - |
+1388 │               set -eu
+1389 │               ms() { awk '{ printf "%d", $1 * 1000 }' /proc/uptime; }                      # clock in ms
+1390 │               since() { awk -v a="$1" -v b="$(ms)" 'BEGIN { printf "%.2f", (b - a) / 1000 }'; }  # seconds since $1
+1391 │               t0=$(ms)
+1392 │               folders=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix postgres/ --delimiter / \
+1393 │                           --query 'CommonPrefixes[].Prefix' --output text)
+1394 └               day=""
+....   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0011 (LOW): Container 'dump' of CronJob 'postgres-backup' should set 'resources.limits.cpu'
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Enforcing CPU limits prevents DoS via resource exhaustion.
+
+See https://avd.aquasec.com/misconfig/ksv-0011
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:1221-1269
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+1221 ┌           - args:
+1222 │             - |
+1223 │               set -eu
+1224 │               # a new pod gets through the network policies a moment after it starts (DR-33): wait for PostgreSQL
+1225 │               for i in $(seq 1 30); do pg_isready -q -t 2 && break; echo "waiting for PostgreSQL ($i)"; sleep 2; done
+1226 │               out=/backup/$(date +%Y-%m-%d)
+1227 │               mkdir -p "$out"
+1228 │               for db in members_db billing_db classes_db; do
+1229 └                 pg_dump -Fc -d "$db" -f "$out/$db.dump"
+....   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0011 (LOW): Container 'exporter' of CronJob 'daily-export' should set 'resources.limits.cpu'
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Enforcing CPU limits prevents DoS via resource exhaustion.
+
+See https://avd.aquasec.com/misconfig/ksv-0011
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:1025-1076
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+1025 ┌           - env:
+1026 │             - name: PGHOST
+1027 │               value: postgres
+1028 │             - name: PGPORT
+1029 │               value: "5432"
+1030 │             - name: PGUSER
+1031 │               value: exporter_user
+1032 │             - name: PGCONNECT_TIMEOUT
+1033 └               value: "10"
+....   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0011 (LOW): Container 'fetch-backup' of StatefulSet 'postgres' should set 'resources.limits.cpu'
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Enforcing CPU limits prevents DoS via resource exhaustion.
+
+See https://avd.aquasec.com/misconfig/ksv-0011
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:814-881
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 814 ┌       - args:
+ 815 │         - |
+ 816 │           set -eu
+ 817 │           ms() { awk '{ printf "%d", $1 * 1000 }' /proc/uptime; }                      # clock in ms
+ 818 │           since() { awk -v a="$1" -v b="$(ms)" 'BEGIN { printf "%.2f", (b - a) / 1000 }'; }  # seconds since $1
+ 819 │           if [ -f /var/lib/postgresql/data/pgdata/PG_VERSION ]; then
+ 820 │             echo "restore-if-empty: the volume already has a database, nothing to fetch"
+ 821 │             exit 0
+ 822 └           fi
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0011 (LOW): Container 'frontend' of Deployment 'frontend' should set 'resources.limits.cpu'
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Enforcing CPU limits prevents DoS via resource exhaustion.
+
+See https://avd.aquasec.com/misconfig/ksv-0011
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:369-407
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 369 ┌       - image: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-frontend@sha256:14cc8e2398fc3f2f4737329cb2865639691203bcf110c5516ab9ca58c3326c17
+ 370 │         lifecycle:
+ 371 │           preStop:
+ 372 │             exec:
+ 373 │               command:
+ 374 │               - sleep
+ 375 │               - "5"
+ 376 │         livenessProbe:
+ 377 └           httpGet:
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0011 (LOW): Container 'generator' of CronJob 'data-generator' should set 'resources.limits.cpu'
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Enforcing CPU limits prevents DoS via resource exhaustion.
+
+See https://avd.aquasec.com/misconfig/ksv-0011
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:1118-1138
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+1118 ┌           - env:
+1119 │             - name: BASE_URL
+1120 │               value: http://frontend:8080
+1121 │             - name: MIN_SIGNUPS
+1122 │               value: "2"
+1123 │             - name: MAX_SIGNUPS
+1124 │               value: "6"
+1125 │             image: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-generator@sha256:6a4e040f2c7b2bdaa99020b86d2635dff57c255133f7a1cf7122221cdb7cded6
+1126 └             name: generator
+....   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0011 (LOW): Container 'grant' of Job 'exporter-db-user' should set 'resources.limits.cpu'
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Enforcing CPU limits prevents DoS via resource exhaustion.
+
+See https://avd.aquasec.com/misconfig/ksv-0011
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:1559-1615
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+1559 ┌       - args:
+1560 │         - |
+1561 │           set -eu
+1562 │           # the login role (created once, password always set from the Secret), read-only by default
+1563 │           psql -v ON_ERROR_STOP=1 -d postgres -v pw="$EXPORTER_DB_PASSWORD" <<'SQL'
+1564 │           SELECT 'CREATE ROLE exporter_user LOGIN'
+1565 │            WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'exporter_user')\gexec
+1566 │           ALTER ROLE exporter_user WITH LOGIN PASSWORD :'pw' CONNECTION LIMIT 3;
+1567 └           ALTER ROLE exporter_user SET default_transaction_read_only = on;
+....   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0011 (LOW): Container 'member-service' of Deployment 'member-service' should set 'resources.limits.cpu'
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Enforcing CPU limits prevents DoS via resource exhaustion.
+
+See https://avd.aquasec.com/misconfig/ksv-0011
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:450-506
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 450 ┌       - env:
+ 451 │         - name: SERVICE_NAME
+ 452 │           value: member-service
+ 453 │         - name: JWT_SECRET
+ 454 │           valueFrom:
+ 455 │             secretKeyRef:
+ 456 │               key: JWT_SECRET
+ 457 │               name: fitops-secrets
+ 458 └         - name: DB_PASSWORD
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0011 (LOW): Container 'membership-service' of Deployment 'membership-service' should set 'resources.limits.cpu'
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Enforcing CPU limits prevents DoS via resource exhaustion.
+
+See https://avd.aquasec.com/misconfig/ksv-0011
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:548-606
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 548 ┌       - env:
+ 549 │         - name: SERVICE_NAME
+ 550 │           value: membership-service
+ 551 │         - name: JWT_SECRET
+ 552 │           valueFrom:
+ 553 │             secretKeyRef:
+ 554 │               key: JWT_SECRET
+ 555 │               name: fitops-secrets
+ 556 └         - name: DB_PASSWORD
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0011 (LOW): Container 'notification-service' of Deployment 'notification-service' should set 'resources.limits.cpu'
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Enforcing CPU limits prevents DoS via resource exhaustion.
+
+See https://avd.aquasec.com/misconfig/ksv-0011
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:648-699
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 648 ┌       - env:
+ 649 │         - name: SERVICE_NAME
+ 650 │           value: notification-service
+ 651 │         - name: JWT_SECRET
+ 652 │           valueFrom:
+ 653 │             secretKeyRef:
+ 654 │               key: JWT_SECRET
+ 655 │               name: fitops-secrets
+ 656 └         - name: REDIS_URL
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0011 (LOW): Container 'postgres' of StatefulSet 'postgres' should set 'resources.limits.cpu'
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Enforcing CPU limits prevents DoS via resource exhaustion.
+
+See https://avd.aquasec.com/misconfig/ksv-0011
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:732-812
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 732 ┌       - env:
+ 733 │         - name: PGDATA
+ 734 │           value: /var/lib/postgresql/data/pgdata
+ 735 │         - name: POSTGRES_PASSWORD
+ 736 │           valueFrom:
+ 737 │             secretKeyRef:
+ 738 │               key: POSTGRES_PASSWORD
+ 739 │               name: fitops-secrets
+ 740 └         - name: MEMBERS_DB_PASSWORD
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0011 (LOW): Container 'redis' of StatefulSet 'redis' should set 'resources.limits.cpu'
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Enforcing CPU limits prevents DoS via resource exhaustion.
+
+See https://avd.aquasec.com/misconfig/ksv-0011
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:933-983
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 933 ┌       - args:
+ 934 │         - redis-server
+ 935 │         - --appendonly
+ 936 │         - "yes"
+ 937 │         - --maxmemory
+ 938 │         - 64mb
+ 939 │         - --maxmemory-policy
+ 940 │         - noeviction
+ 941 └         image: redis:8-alpine
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0011 (LOW): Container 'restore' of CronJob 'restore-test' should set 'resources.limits.cpu'
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Enforcing CPU limits prevents DoS via resource exhaustion.
+
+See https://avd.aquasec.com/misconfig/ksv-0011
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:1314-1384
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+1314 ┌           - args:
+1315 │             - |
+1316 │               set -eu
+1317 │               ms() { awk '{ printf "%d", $1 * 1000 }' /proc/uptime; }                      # clock in ms
+1318 │               since() { awk -v a="$1" -v b="$(ms)" 'BEGIN { printf "%.2f", (b - a) / 1000 }'; }  # seconds since $1
+1319 │               day=$(cat /restore/DAY); dir=/restore/$day
+1320 │               t0=$(ms); bad=0
+1321 │               echo "restore test of backup $day, $(date -u +%FT%TZ)"
+1322 └               printf '%-34s %8s %8s %s\n' TABLE BACKUP LIVE RESULT
+....   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0011 (LOW): Container 'upload' of CronJob 'postgres-backup' should set 'resources.limits.cpu'
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Enforcing CPU limits prevents DoS via resource exhaustion.
+
+See https://avd.aquasec.com/misconfig/ksv-0011
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:1173-1219
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+1173 ┌           - args:
+1174 │             - |
+1175 │               set -eu
+1176 │               echo "AWS identity: $(aws sts get-caller-identity --query Arn --output text)"
+1177 │               for dir in /backup/*/; do
+1178 │                 day=$(basename "$dir")
+1179 │                 aws s3 cp "$dir" "s3://$BUCKET/postgres/$day/" --recursive --sse AES256 --only-show-errors
+1180 │                 echo "uploaded to s3://$BUCKET/postgres/$day/:"
+1181 └                 aws s3 ls "s3://$BUCKET/postgres/$day/"
+....   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0014 (HIGH): Container 'postgres' of StatefulSet 'postgres' should set 'securityContext.readOnlyRootFilesystem' to true
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+An immutable root file system prevents applications from writing to their local disk. This can limit intrusions, as attackers will not be able to tamper with the file system or write foreign executables to disk.
+
+See https://avd.aquasec.com/misconfig/ksv-0014
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:732-812
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 732 ┌       - env:
+ 733 │         - name: PGDATA
+ 734 │           value: /var/lib/postgresql/data/pgdata
+ 735 │         - name: POSTGRES_PASSWORD
+ 736 │           valueFrom:
+ 737 │             secretKeyRef:
+ 738 │               key: POSTGRES_PASSWORD
+ 739 │               name: fitops-secrets
+ 740 └         - name: MEMBERS_DB_PASSWORD
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0014 (HIGH): Container 'redis' of StatefulSet 'redis' should set 'securityContext.readOnlyRootFilesystem' to true
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+An immutable root file system prevents applications from writing to their local disk. This can limit intrusions, as attackers will not be able to tamper with the file system or write foreign executables to disk.
+
+See https://avd.aquasec.com/misconfig/ksv-0014
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:933-983
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 933 ┌       - args:
+ 934 │         - redis-server
+ 935 │         - --appendonly
+ 936 │         - "yes"
+ 937 │         - --maxmemory
+ 938 │         - 64mb
+ 939 │         - --maxmemory-policy
+ 940 │         - noeviction
+ 941 └         image: redis:8-alpine
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0020 (LOW): Container 'class-service' of Deployment 'class-service' should set 'securityContext.runAsUser' > 10000
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Force the container to run with user ID > 10000 to avoid conflicts with the host’s user table.
+
+See https://avd.aquasec.com/misconfig/ksv-0020
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:269-331
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 269 ┌       - env:
+ 270 │         - name: SERVICE_NAME
+ 271 │           value: class-service
+ 272 │         - name: JWT_SECRET
+ 273 │           valueFrom:
+ 274 │             secretKeyRef:
+ 275 │               key: JWT_SECRET
+ 276 │               name: fitops-secrets
+ 277 └         - name: PORT
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0020 (LOW): Container 'download' of CronJob 'restore-test' should set 'securityContext.runAsUser' > 10000
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Force the container to run with user ID > 10000 to avoid conflicts with the host’s user table.
+
+See https://avd.aquasec.com/misconfig/ksv-0020
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:1386-1441
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+1386 ┌           - args:
+1387 │             - |
+1388 │               set -eu
+1389 │               ms() { awk '{ printf "%d", $1 * 1000 }' /proc/uptime; }                      # clock in ms
+1390 │               since() { awk -v a="$1" -v b="$(ms)" 'BEGIN { printf "%.2f", (b - a) / 1000 }'; }  # seconds since $1
+1391 │               t0=$(ms)
+1392 │               folders=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix postgres/ --delimiter / \
+1393 │                           --query 'CommonPrefixes[].Prefix' --output text)
+1394 └               day=""
+....   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0020 (LOW): Container 'dump' of CronJob 'postgres-backup' should set 'securityContext.runAsUser' > 10000
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Force the container to run with user ID > 10000 to avoid conflicts with the host’s user table.
+
+See https://avd.aquasec.com/misconfig/ksv-0020
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:1221-1269
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+1221 ┌           - args:
+1222 │             - |
+1223 │               set -eu
+1224 │               # a new pod gets through the network policies a moment after it starts (DR-33): wait for PostgreSQL
+1225 │               for i in $(seq 1 30); do pg_isready -q -t 2 && break; echo "waiting for PostgreSQL ($i)"; sleep 2; done
+1226 │               out=/backup/$(date +%Y-%m-%d)
+1227 │               mkdir -p "$out"
+1228 │               for db in members_db billing_db classes_db; do
+1229 └                 pg_dump -Fc -d "$db" -f "$out/$db.dump"
+....   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0020 (LOW): Container 'fetch-backup' of StatefulSet 'postgres' should set 'securityContext.runAsUser' > 10000
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Force the container to run with user ID > 10000 to avoid conflicts with the host’s user table.
+
+See https://avd.aquasec.com/misconfig/ksv-0020
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:814-881
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 814 ┌       - args:
+ 815 │         - |
+ 816 │           set -eu
+ 817 │           ms() { awk '{ printf "%d", $1 * 1000 }' /proc/uptime; }                      # clock in ms
+ 818 │           since() { awk -v a="$1" -v b="$(ms)" 'BEGIN { printf "%.2f", (b - a) / 1000 }'; }  # seconds since $1
+ 819 │           if [ -f /var/lib/postgresql/data/pgdata/PG_VERSION ]; then
+ 820 │             echo "restore-if-empty: the volume already has a database, nothing to fetch"
+ 821 │             exit 0
+ 822 └           fi
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0020 (LOW): Container 'frontend' of Deployment 'frontend' should set 'securityContext.runAsUser' > 10000
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Force the container to run with user ID > 10000 to avoid conflicts with the host’s user table.
+
+See https://avd.aquasec.com/misconfig/ksv-0020
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:369-407
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 369 ┌       - image: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-frontend@sha256:14cc8e2398fc3f2f4737329cb2865639691203bcf110c5516ab9ca58c3326c17
+ 370 │         lifecycle:
+ 371 │           preStop:
+ 372 │             exec:
+ 373 │               command:
+ 374 │               - sleep
+ 375 │               - "5"
+ 376 │         livenessProbe:
+ 377 └           httpGet:
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0020 (LOW): Container 'grant' of Job 'exporter-db-user' should set 'securityContext.runAsUser' > 10000
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Force the container to run with user ID > 10000 to avoid conflicts with the host’s user table.
+
+See https://avd.aquasec.com/misconfig/ksv-0020
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:1559-1615
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+1559 ┌       - args:
+1560 │         - |
+1561 │           set -eu
+1562 │           # the login role (created once, password always set from the Secret), read-only by default
+1563 │           psql -v ON_ERROR_STOP=1 -d postgres -v pw="$EXPORTER_DB_PASSWORD" <<'SQL'
+1564 │           SELECT 'CREATE ROLE exporter_user LOGIN'
+1565 │            WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'exporter_user')\gexec
+1566 │           ALTER ROLE exporter_user WITH LOGIN PASSWORD :'pw' CONNECTION LIMIT 3;
+1567 └           ALTER ROLE exporter_user SET default_transaction_read_only = on;
+....   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0020 (LOW): Container 'member-service' of Deployment 'member-service' should set 'securityContext.runAsUser' > 10000
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Force the container to run with user ID > 10000 to avoid conflicts with the host’s user table.
+
+See https://avd.aquasec.com/misconfig/ksv-0020
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:450-506
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 450 ┌       - env:
+ 451 │         - name: SERVICE_NAME
+ 452 │           value: member-service
+ 453 │         - name: JWT_SECRET
+ 454 │           valueFrom:
+ 455 │             secretKeyRef:
+ 456 │               key: JWT_SECRET
+ 457 │               name: fitops-secrets
+ 458 └         - name: DB_PASSWORD
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0020 (LOW): Container 'membership-service' of Deployment 'membership-service' should set 'securityContext.runAsUser' > 10000
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Force the container to run with user ID > 10000 to avoid conflicts with the host’s user table.
+
+See https://avd.aquasec.com/misconfig/ksv-0020
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:548-606
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 548 ┌       - env:
+ 549 │         - name: SERVICE_NAME
+ 550 │           value: membership-service
+ 551 │         - name: JWT_SECRET
+ 552 │           valueFrom:
+ 553 │             secretKeyRef:
+ 554 │               key: JWT_SECRET
+ 555 │               name: fitops-secrets
+ 556 └         - name: DB_PASSWORD
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0020 (LOW): Container 'notification-service' of Deployment 'notification-service' should set 'securityContext.runAsUser' > 10000
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Force the container to run with user ID > 10000 to avoid conflicts with the host’s user table.
+
+See https://avd.aquasec.com/misconfig/ksv-0020
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:648-699
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 648 ┌       - env:
+ 649 │         - name: SERVICE_NAME
+ 650 │           value: notification-service
+ 651 │         - name: JWT_SECRET
+ 652 │           valueFrom:
+ 653 │             secretKeyRef:
+ 654 │               key: JWT_SECRET
+ 655 │               name: fitops-secrets
+ 656 └         - name: REDIS_URL
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0020 (LOW): Container 'postgres' of StatefulSet 'postgres' should set 'securityContext.runAsUser' > 10000
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Force the container to run with user ID > 10000 to avoid conflicts with the host’s user table.
+
+See https://avd.aquasec.com/misconfig/ksv-0020
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:732-812
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 732 ┌       - env:
+ 733 │         - name: PGDATA
+ 734 │           value: /var/lib/postgresql/data/pgdata
+ 735 │         - name: POSTGRES_PASSWORD
+ 736 │           valueFrom:
+ 737 │             secretKeyRef:
+ 738 │               key: POSTGRES_PASSWORD
+ 739 │               name: fitops-secrets
+ 740 └         - name: MEMBERS_DB_PASSWORD
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0020 (LOW): Container 'redis' of StatefulSet 'redis' should set 'securityContext.runAsUser' > 10000
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Force the container to run with user ID > 10000 to avoid conflicts with the host’s user table.
+
+See https://avd.aquasec.com/misconfig/ksv-0020
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:933-983
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 933 ┌       - args:
+ 934 │         - redis-server
+ 935 │         - --appendonly
+ 936 │         - "yes"
+ 937 │         - --maxmemory
+ 938 │         - 64mb
+ 939 │         - --maxmemory-policy
+ 940 │         - noeviction
+ 941 └         image: redis:8-alpine
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0020 (LOW): Container 'restore' of CronJob 'restore-test' should set 'securityContext.runAsUser' > 10000
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Force the container to run with user ID > 10000 to avoid conflicts with the host’s user table.
+
+See https://avd.aquasec.com/misconfig/ksv-0020
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:1314-1384
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+1314 ┌           - args:
+1315 │             - |
+1316 │               set -eu
+1317 │               ms() { awk '{ printf "%d", $1 * 1000 }' /proc/uptime; }                      # clock in ms
+1318 │               since() { awk -v a="$1" -v b="$(ms)" 'BEGIN { printf "%.2f", (b - a) / 1000 }'; }  # seconds since $1
+1319 │               day=$(cat /restore/DAY); dir=/restore/$day
+1320 │               t0=$(ms); bad=0
+1321 │               echo "restore test of backup $day, $(date -u +%FT%TZ)"
+1322 └               printf '%-34s %8s %8s %s\n' TABLE BACKUP LIVE RESULT
+....   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0021 (LOW): Container 'class-service' of Deployment 'class-service' should set 'securityContext.runAsGroup' > 10000
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Force the container to run with group ID > 10000 to avoid conflicts with the host’s user table.
+
+See https://avd.aquasec.com/misconfig/ksv-0021
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:269-331
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 269 ┌       - env:
+ 270 │         - name: SERVICE_NAME
+ 271 │           value: class-service
+ 272 │         - name: JWT_SECRET
+ 273 │           valueFrom:
+ 274 │             secretKeyRef:
+ 275 │               key: JWT_SECRET
+ 276 │               name: fitops-secrets
+ 277 └         - name: PORT
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0021 (LOW): Container 'download' of CronJob 'restore-test' should set 'securityContext.runAsGroup' > 10000
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Force the container to run with group ID > 10000 to avoid conflicts with the host’s user table.
+
+See https://avd.aquasec.com/misconfig/ksv-0021
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:1386-1441
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+1386 ┌           - args:
+1387 │             - |
+1388 │               set -eu
+1389 │               ms() { awk '{ printf "%d", $1 * 1000 }' /proc/uptime; }                      # clock in ms
+1390 │               since() { awk -v a="$1" -v b="$(ms)" 'BEGIN { printf "%.2f", (b - a) / 1000 }'; }  # seconds since $1
+1391 │               t0=$(ms)
+1392 │               folders=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix postgres/ --delimiter / \
+1393 │                           --query 'CommonPrefixes[].Prefix' --output text)
+1394 └               day=""
+....   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0021 (LOW): Container 'dump' of CronJob 'postgres-backup' should set 'securityContext.runAsGroup' > 10000
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Force the container to run with group ID > 10000 to avoid conflicts with the host’s user table.
+
+See https://avd.aquasec.com/misconfig/ksv-0021
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:1221-1269
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+1221 ┌           - args:
+1222 │             - |
+1223 │               set -eu
+1224 │               # a new pod gets through the network policies a moment after it starts (DR-33): wait for PostgreSQL
+1225 │               for i in $(seq 1 30); do pg_isready -q -t 2 && break; echo "waiting for PostgreSQL ($i)"; sleep 2; done
+1226 │               out=/backup/$(date +%Y-%m-%d)
+1227 │               mkdir -p "$out"
+1228 │               for db in members_db billing_db classes_db; do
+1229 └                 pg_dump -Fc -d "$db" -f "$out/$db.dump"
+....   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0021 (LOW): Container 'fetch-backup' of StatefulSet 'postgres' should set 'securityContext.runAsGroup' > 10000
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Force the container to run with group ID > 10000 to avoid conflicts with the host’s user table.
+
+See https://avd.aquasec.com/misconfig/ksv-0021
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:814-881
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 814 ┌       - args:
+ 815 │         - |
+ 816 │           set -eu
+ 817 │           ms() { awk '{ printf "%d", $1 * 1000 }' /proc/uptime; }                      # clock in ms
+ 818 │           since() { awk -v a="$1" -v b="$(ms)" 'BEGIN { printf "%.2f", (b - a) / 1000 }'; }  # seconds since $1
+ 819 │           if [ -f /var/lib/postgresql/data/pgdata/PG_VERSION ]; then
+ 820 │             echo "restore-if-empty: the volume already has a database, nothing to fetch"
+ 821 │             exit 0
+ 822 └           fi
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0021 (LOW): Container 'frontend' of Deployment 'frontend' should set 'securityContext.runAsGroup' > 10000
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Force the container to run with group ID > 10000 to avoid conflicts with the host’s user table.
+
+See https://avd.aquasec.com/misconfig/ksv-0021
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:369-407
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 369 ┌       - image: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-frontend@sha256:14cc8e2398fc3f2f4737329cb2865639691203bcf110c5516ab9ca58c3326c17
+ 370 │         lifecycle:
+ 371 │           preStop:
+ 372 │             exec:
+ 373 │               command:
+ 374 │               - sleep
+ 375 │               - "5"
+ 376 │         livenessProbe:
+ 377 └           httpGet:
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0021 (LOW): Container 'generator' of CronJob 'data-generator' should set 'securityContext.runAsGroup' > 10000
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Force the container to run with group ID > 10000 to avoid conflicts with the host’s user table.
+
+See https://avd.aquasec.com/misconfig/ksv-0021
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:1118-1138
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+1118 ┌           - env:
+1119 │             - name: BASE_URL
+1120 │               value: http://frontend:8080
+1121 │             - name: MIN_SIGNUPS
+1122 │               value: "2"
+1123 │             - name: MAX_SIGNUPS
+1124 │               value: "6"
+1125 │             image: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-generator@sha256:6a4e040f2c7b2bdaa99020b86d2635dff57c255133f7a1cf7122221cdb7cded6
+1126 └             name: generator
+....   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0021 (LOW): Container 'grant' of Job 'exporter-db-user' should set 'securityContext.runAsGroup' > 10000
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Force the container to run with group ID > 10000 to avoid conflicts with the host’s user table.
+
+See https://avd.aquasec.com/misconfig/ksv-0021
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:1559-1615
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+1559 ┌       - args:
+1560 │         - |
+1561 │           set -eu
+1562 │           # the login role (created once, password always set from the Secret), read-only by default
+1563 │           psql -v ON_ERROR_STOP=1 -d postgres -v pw="$EXPORTER_DB_PASSWORD" <<'SQL'
+1564 │           SELECT 'CREATE ROLE exporter_user LOGIN'
+1565 │            WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'exporter_user')\gexec
+1566 │           ALTER ROLE exporter_user WITH LOGIN PASSWORD :'pw' CONNECTION LIMIT 3;
+1567 └           ALTER ROLE exporter_user SET default_transaction_read_only = on;
+....   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0021 (LOW): Container 'member-service' of Deployment 'member-service' should set 'securityContext.runAsGroup' > 10000
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Force the container to run with group ID > 10000 to avoid conflicts with the host’s user table.
+
+See https://avd.aquasec.com/misconfig/ksv-0021
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:450-506
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 450 ┌       - env:
+ 451 │         - name: SERVICE_NAME
+ 452 │           value: member-service
+ 453 │         - name: JWT_SECRET
+ 454 │           valueFrom:
+ 455 │             secretKeyRef:
+ 456 │               key: JWT_SECRET
+ 457 │               name: fitops-secrets
+ 458 └         - name: DB_PASSWORD
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0021 (LOW): Container 'membership-service' of Deployment 'membership-service' should set 'securityContext.runAsGroup' > 10000
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Force the container to run with group ID > 10000 to avoid conflicts with the host’s user table.
+
+See https://avd.aquasec.com/misconfig/ksv-0021
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:548-606
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 548 ┌       - env:
+ 549 │         - name: SERVICE_NAME
+ 550 │           value: membership-service
+ 551 │         - name: JWT_SECRET
+ 552 │           valueFrom:
+ 553 │             secretKeyRef:
+ 554 │               key: JWT_SECRET
+ 555 │               name: fitops-secrets
+ 556 └         - name: DB_PASSWORD
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0021 (LOW): Container 'notification-service' of Deployment 'notification-service' should set 'securityContext.runAsGroup' > 10000
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Force the container to run with group ID > 10000 to avoid conflicts with the host’s user table.
+
+See https://avd.aquasec.com/misconfig/ksv-0021
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:648-699
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 648 ┌       - env:
+ 649 │         - name: SERVICE_NAME
+ 650 │           value: notification-service
+ 651 │         - name: JWT_SECRET
+ 652 │           valueFrom:
+ 653 │             secretKeyRef:
+ 654 │               key: JWT_SECRET
+ 655 │               name: fitops-secrets
+ 656 └         - name: REDIS_URL
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0021 (LOW): Container 'postgres' of StatefulSet 'postgres' should set 'securityContext.runAsGroup' > 10000
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Force the container to run with group ID > 10000 to avoid conflicts with the host’s user table.
+
+See https://avd.aquasec.com/misconfig/ksv-0021
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:732-812
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 732 ┌       - env:
+ 733 │         - name: PGDATA
+ 734 │           value: /var/lib/postgresql/data/pgdata
+ 735 │         - name: POSTGRES_PASSWORD
+ 736 │           valueFrom:
+ 737 │             secretKeyRef:
+ 738 │               key: POSTGRES_PASSWORD
+ 739 │               name: fitops-secrets
+ 740 └         - name: MEMBERS_DB_PASSWORD
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0021 (LOW): Container 'redis' of StatefulSet 'redis' should set 'securityContext.runAsGroup' > 10000
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Force the container to run with group ID > 10000 to avoid conflicts with the host’s user table.
+
+See https://avd.aquasec.com/misconfig/ksv-0021
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:933-983
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 933 ┌       - args:
+ 934 │         - redis-server
+ 935 │         - --appendonly
+ 936 │         - "yes"
+ 937 │         - --maxmemory
+ 938 │         - 64mb
+ 939 │         - --maxmemory-policy
+ 940 │         - noeviction
+ 941 └         image: redis:8-alpine
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0021 (LOW): Container 'restore' of CronJob 'restore-test' should set 'securityContext.runAsGroup' > 10000
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Force the container to run with group ID > 10000 to avoid conflicts with the host’s user table.
+
+See https://avd.aquasec.com/misconfig/ksv-0021
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:1314-1384
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+1314 ┌           - args:
+1315 │             - |
+1316 │               set -eu
+1317 │               ms() { awk '{ printf "%d", $1 * 1000 }' /proc/uptime; }                      # clock in ms
+1318 │               since() { awk -v a="$1" -v b="$(ms)" 'BEGIN { printf "%.2f", (b - a) / 1000 }'; }  # seconds since $1
+1319 │               day=$(cat /restore/DAY); dir=/restore/$day
+1320 │               t0=$(ms); bad=0
+1321 │               echo "restore test of backup $day, $(date -u +%FT%TZ)"
+1322 └               printf '%-34s %8s %8s %s\n' TABLE BACKUP LIVE RESULT
+....   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-01010 (MEDIUM): ConfigMap 'fitops-config' in 'fitops-prod' namespace stores sensitive contents in key(s) or value(s) '{"LOG_LEVEL"}'
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Storing sensitive content such as usernames and email addresses in configMaps is unsafe
+
+See https://avd.aquasec.com/misconfig/ksv-01010
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0125 (MEDIUM): Container download in cronjob restore-test (namespace: fitops-prod) uses an image from an untrusted registry.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Ensure that all containers use images only from trusted registry domains.
+
+See https://avd.aquasec.com/misconfig/ksv-0125
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:1386-1441
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+1386 ┌           - args:
+1387 │             - |
+1388 │               set -eu
+1389 │               ms() { awk '{ printf "%d", $1 * 1000 }' /proc/uptime; }                      # clock in ms
+1390 │               since() { awk -v a="$1" -v b="$(ms)" 'BEGIN { printf "%.2f", (b - a) / 1000 }'; }  # seconds since $1
+1391 │               t0=$(ms)
+1392 │               folders=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix postgres/ --delimiter / \
+1393 │                           --query 'CommonPrefixes[].Prefix' --output text)
+1394 └               day=""
+....   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0125 (MEDIUM): Container fetch-backup in statefulset postgres (namespace: fitops-prod) uses an image from an untrusted registry.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Ensure that all containers use images only from trusted registry domains.
+
+See https://avd.aquasec.com/misconfig/ksv-0125
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:814-881
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 814 ┌       - args:
+ 815 │         - |
+ 816 │           set -eu
+ 817 │           ms() { awk '{ printf "%d", $1 * 1000 }' /proc/uptime; }                      # clock in ms
+ 818 │           since() { awk -v a="$1" -v b="$(ms)" 'BEGIN { printf "%.2f", (b - a) / 1000 }'; }  # seconds since $1
+ 819 │           if [ -f /var/lib/postgresql/data/pgdata/PG_VERSION ]; then
+ 820 │             echo "restore-if-empty: the volume already has a database, nothing to fetch"
+ 821 │             exit 0
+ 822 └           fi
+ ...   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+KSV-0125 (MEDIUM): Container upload in cronjob postgres-backup (namespace: fitops-prod) uses an image from an untrusted registry.
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+Ensure that all containers use images only from trusted registry domains.
+
+See https://avd.aquasec.com/misconfig/ksv-0125
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ fitops-prod.yaml:1173-1219
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+1173 ┌           - args:
+1174 │             - |
+1175 │               set -eu
+1176 │               echo "AWS identity: $(aws sts get-caller-identity --query Arn --output text)"
+1177 │               for dir in /backup/*/; do
+1178 │                 day=$(basename "$dir")
+1179 │                 aws s3 cp "$dir" "s3://$BUCKET/postgres/$day/" --recursive --sse AES256 --only-show-errors
+1180 │                 echo "uploaded to s3://$BUCKET/postgres/$day/:"
+1181 └                 aws s3 ls "s3://$BUCKET/postgres/$day/"
+....   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+

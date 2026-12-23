@@ -1,0 +1,418 @@
+# IAM roles and security groups of trainee-30251 (read-only review, 2026-12-23 11:47)
+
+== role trainee-30251-fitops-role-backup
+attached: 
+-- inline policy trainee-30251-fitops-policy-backup
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Action": "s3:ListBucket",
+            "Condition": {
+                "StringLike": {
+                    "s3:prefix": [
+                        "postgres/*",
+                        "postgres/"
+                    ]
+                }
+            },
+            "Effect": "Allow",
+            "Resource": "arn:aws:s3:::trainee-30251-fitops-s3-backup",
+            "Sid": "ListPostgresPrefix"
+        },
+        {
+            "Action": [
+                "s3:PutObject",
+                "s3:ListMultipartUploadParts",
+                "s3:GetObject",
+                "s3:AbortMultipartUpload"
+            ],
+            "Effect": "Allow",
+            "Resource": "arn:aws:s3:::trainee-30251-fitops-s3-backup/postgres/*",
+            "Sid": "PostgresDumps"
+        }
+    ]
+}
+
+== role trainee-30251-fitops-role-ci
+attached: 
+-- inline policy trainee-30251-fitops-policy-ci
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Action": "ecr:GetAuthorizationToken",
+            "Effect": "Allow",
+            "Resource": "*",
+            "Sid": "EcrLogin"
+        },
+        {
+            "Action": "ec2:DescribeInstances",
+            "Effect": "Allow",
+            "Resource": "*",
+            "Sid": "FindProdServer"
+        },
+        {
+            "Action": [
+                "ecr:UploadLayerPart",
+                "ecr:PutImage",
+                "ecr:InitiateLayerUpload",
+                "ecr:GetDownloadUrlForLayer",
+                "ecr:DescribeImages",
+                "ecr:CompleteLayerUpload",
+                "ecr:BatchGetImage",
+                "ecr:BatchCheckLayerAvailability"
+            ],
+            "Effect": "Allow",
+            "Resource": [
+                "arn:aws:ecr:ap-south-1:<account-id>:repository/trainee-30251-fitops-ecr-notification-service",
+                "arn:aws:ecr:ap-south-1:<account-id>:repository/trainee-30251-fitops-ecr-membership-service",
+                "arn:aws:ecr:ap-south-1:<account-id>:repository/trainee-30251-fitops-ecr-member-service",
+                "arn:aws:ecr:ap-south-1:<account-id>:repository/trainee-30251-fitops-ecr-generator",
+                "arn:aws:ecr:ap-south-1:<account-id>:repository/trainee-30251-fitops-ecr-frontend",
+                "arn:aws:ecr:ap-south-1:<account-id>:repository/trainee-30251-fitops-ecr-exporter",
+                "arn:aws:ecr:ap-south-1:<account-id>:repository/trainee-30251-fitops-ecr-class-service",
+                "arn:aws:ecr:ap-south-1:<account-id>:repository/trainee-30251-fitops-ecr-backup"
+            ],
+            "Sid": "EcrPushOwnRepos"
+        }
+    ]
+}
+
+== role trainee-30251-fitops-role-exporter
+attached: 
+-- inline policy trainee-30251-fitops-policy-exporter
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Action": "s3:ListBucket",
+            "Effect": "Allow",
+            "Resource": "arn:aws:s3:::trainee-30251-fitops-s3-data-raw",
+            "Sid": "ListRaw"
+        },
+        {
+            "Action": [
+                "s3:PutObject",
+                "s3:GetObject",
+                "s3:AbortMultipartUpload"
+            ],
+            "Effect": "Allow",
+            "Resource": "arn:aws:s3:::trainee-30251-fitops-s3-data-raw/*",
+            "Sid": "ReadWriteRaw"
+        },
+        {
+            "Action": "ssm:GetParameter",
+            "Effect": "Allow",
+            "Resource": [
+                "arn:aws:ssm:ap-south-1:<account-id>:parameter/trainee-30251/fitops/databricks-token",
+                "arn:aws:ssm:ap-south-1:<account-id>:parameter/trainee-30251/fitops/databricks-host"
+            ],
+            "Sid": "DatabricksParameters"
+        }
+    ]
+}
+
+== role trainee-30251-fitops-role-node
+attached: AmazonSSMManagedInstanceCore
+-- inline policy trainee-30251-fitops-policy-node
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Action": "ecr:GetAuthorizationToken",
+            "Effect": "Allow",
+            "Resource": "*",
+            "Sid": "EcrLogin"
+        },
+        {
+            "Action": [
+                "ecr:GetDownloadUrlForLayer",
+                "ecr:BatchGetImage",
+                "ecr:BatchCheckLayerAvailability"
+            ],
+            "Effect": "Allow",
+            "Resource": "arn:aws:ecr:ap-south-1:<account-id>:repository/trainee-30251-fitops-ecr-*",
+            "Sid": "EcrPullOwnImages"
+        },
+        {
+            "Action": [
+                "ssm:GetParametersByPath",
+                "ssm:GetParameters",
+                "ssm:GetParameter"
+            ],
+            "Effect": "Allow",
+            "Resource": "arn:aws:ssm:ap-south-1:<account-id>:parameter/trainee-30251/fitops/*",
+            "Sid": "ReadOwnParameters"
+        },
+        {
+            "Action": [
+                "logs:PutRetentionPolicy",
+                "logs:PutLogEvents",
+                "logs:DescribeLogStreams",
+                "logs:CreateLogStream",
+                "logs:CreateLogGroup"
+            ],
+            "Effect": "Allow",
+            "Resource": [
+                "arn:aws:logs:ap-south-1:<account-id>:log-group:/trainee-30251/fitops/*:log-stream:*",
+                "arn:aws:logs:ap-south-1:<account-id>:log-group:/trainee-30251/fitops/*"
+            ],
+            "Sid": "WriteOwnLogs"
+        },
+        {
+            "Action": [
+                "logs:DescribeLogGroups",
+                "ec2:DescribeVolumes",
+                "ec2:DescribeTags",
+                "ec2:DescribeInstances",
+                "cloudwatch:PutMetricData"
+            ],
+            "Effect": "Allow",
+            "Resource": "*",
+            "Sid": "AgentReads"
+        },
+        {
+            "Action": [
+                "s3:ListBucket",
+                "s3:GetBucketLocation"
+            ],
+            "Effect": "Allow",
+            "Resource": "arn:aws:s3:::trainee-30251-fitops-s3-data-raw",
+            "Sid": "OwnDataBuckets"
+        },
+        {
+            "Action": [
+                "s3:PutObject",
+                "s3:ListMultipartUploadParts",
+                "s3:GetObject",
+                "s3:AbortMultipartUpload"
+            ],
+            "Effect": "Allow",
+            "Resource": "arn:aws:s3:::trainee-30251-fitops-s3-data-raw/*",
+            "Sid": "OwnDataObjects"
+        },
+        {
+            "Action": "sns:Publish",
+            "Effect": "Allow",
+            "Resource": "arn:aws:sns:ap-south-1:<account-id>:trainee-30251-fitops-sns-alerts",
+            "Sid": "PublishAlerts"
+        }
+    ]
+}
+-- inline policy trainee-30251-fitops-policy-node-assume-backup
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Action": "sts:AssumeRole",
+            "Effect": "Allow",
+            "Resource": "arn:aws:iam::<account-id>:role/trainee-30251-fitops-role-backup",
+            "Sid": "AssumeBackupRole"
+        }
+    ]
+}
+-- inline policy trainee-30251-fitops-policy-node-assume-exporter
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Action": "sts:AssumeRole",
+            "Effect": "Allow",
+            "Resource": "arn:aws:iam::<account-id>:role/trainee-30251-fitops-role-exporter",
+            "Sid": "AssumeExporterRole"
+        }
+    ]
+}
+
+== role trainee-30251-fitops-role-probe
+attached: 
+-- inline policy trainee-30251-fitops-policy-probe
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Action": "ec2:DescribeInstances",
+            "Effect": "Allow",
+            "Resource": "*",
+            "Sid": "FindServer"
+        },
+        {
+            "Action": "cloudwatch:PutMetricData",
+            "Condition": {
+                "StringEquals": {
+                    "cloudwatch:namespace": "FitOps/Probe"
+                }
+            },
+            "Effect": "Allow",
+            "Resource": "*",
+            "Sid": "WriteProbeMetrics"
+        },
+        {
+            "Action": [
+                "logs:PutLogEvents",
+                "logs:CreateLogStream"
+            ],
+            "Effect": "Allow",
+            "Resource": "arn:aws:logs:ap-south-1:<account-id>:log-group:/aws/lambda/trainee-30251-fitops-lambda-probe:*",
+            "Sid": "OwnLogs"
+        }
+    ]
+}
+
+== role trainee-30251-fitops-role-probe-scheduler
+attached: 
+-- inline policy trainee-30251-fitops-policy-probe-scheduler
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Action": "lambda:InvokeFunction",
+            "Effect": "Allow",
+            "Resource": "arn:aws:lambda:ap-south-1:<account-id>:function:trainee-30251-fitops-lambda-probe",
+            "Sid": "InvokeProbe"
+        }
+    ]
+}
+
+== role trainee-30251-fitops-role-scheduler
+attached: 
+-- inline policy trainee-30251-fitops-policy-scheduler
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Action": [
+                "ec2:StopInstances",
+                "ec2:StartInstances"
+            ],
+            "Condition": {
+                "StringEquals": {
+                    "ec2:ResourceTag/Owner": "trainee-30251"
+                }
+            },
+            "Effect": "Allow",
+            "Resource": "arn:aws:ec2:ap-south-1:<account-id>:instance/*",
+            "Sid": "StartStopOwnInstances"
+        }
+    ]
+}
+
+== role trainee-30251-fitops-role-snapshot
+attached: 
+-- inline policy trainee-30251-fitops-policy-snapshot
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Action": [
+                "ec2:DescribeVolumes",
+                "ec2:DescribeSnapshots"
+            ],
+            "Effect": "Allow",
+            "Resource": "*",
+            "Sid": "Read"
+        },
+        {
+            "Action": "ec2:CreateSnapshot",
+            "Condition": {
+                "StringEquals": {
+                    "ec2:ResourceTag/Owner": "trainee-30251"
+                }
+            },
+            "Effect": "Allow",
+            "Resource": "arn:aws:ec2:ap-south-1:<account-id>:volume/*",
+            "Sid": "SnapshotOwnVolume"
+        },
+        {
+            "Action": "ec2:CreateSnapshot",
+            "Effect": "Allow",
+            "Resource": "arn:aws:ec2:ap-south-1::snapshot/*",
+            "Sid": "NewSnapshot"
+        },
+        {
+            "Action": "ec2:CreateTags",
+            "Condition": {
+                "StringEquals": {
+                    "ec2:CreateAction": "CreateSnapshot"
+                }
+            },
+            "Effect": "Allow",
+            "Resource": "arn:aws:ec2:ap-south-1::snapshot/*",
+            "Sid": "TagWhileCreating"
+        },
+        {
+            "Action": "ec2:DeleteSnapshot",
+            "Condition": {
+                "StringEquals": {
+                    "ec2:ResourceTag/Owner": "trainee-30251"
+                }
+            },
+            "Effect": "Allow",
+            "Resource": "arn:aws:ec2:ap-south-1::snapshot/*",
+            "Sid": "DeleteOwnSnapshots"
+        },
+        {
+            "Action": [
+                "logs:PutLogEvents",
+                "logs:CreateLogStream"
+            ],
+            "Effect": "Allow",
+            "Resource": "arn:aws:logs:ap-south-1:<account-id>:log-group:/aws/lambda/trainee-30251-fitops-lambda-snapshot:*",
+            "Sid": "OwnLogs"
+        }
+    ]
+}
+
+== role trainee-30251-fitops-role-snapshot-scheduler
+attached: 
+-- inline policy trainee-30251-fitops-policy-snapshot-scheduler
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Action": "lambda:InvokeFunction",
+            "Effect": "Allow",
+            "Resource": "arn:aws:lambda:ap-south-1:<account-id>:function:trainee-30251-fitops-lambda-snapshot",
+            "Sid": "InvokeSnapshot"
+        }
+    ]
+}
+
+== security groups
+[
+    {
+        "Id": "sg-06e9bd1a050060a14",
+        "Name": "trainee-30251-fitops-sg-app",
+        "In": [
+            {
+                "IpProtocol": "tcp",
+                "FromPort": 80,
+                "ToPort": 80,
+                "UserIdGroupPairs": [],
+                "IpRanges": [
+                    {
+                        "Description": "FitOps website for customers",
+                        "CidrIp": "0.0.0.0/0"
+                    }
+                ],
+                "Ipv6Ranges": [],
+                "PrefixListIds": []
+            }
+        ],
+        "Out": [
+            {
+                "IpProtocol": "-1",
+                "UserIdGroupPairs": [],
+                "IpRanges": [
+                    {
+                        "Description": "All outbound: GitHub, ECR, S3, SSM, Parameter Store, CloudWatch, OS updates",
+                        "CidrIp": "0.0.0.0/0"
+                    }
+                ],
+                "Ipv6Ranges": [],
+                "PrefixListIds": []
+            }
+        ]
+    }
+]
