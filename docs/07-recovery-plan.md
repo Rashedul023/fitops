@@ -1,6 +1,6 @@
 # FitOps Recovery Plan
 
-**Version:** 1.0 · **Date:** 2026-12-22 · **Owner:** Md. Rashedul Islam (trainee 30251) · Task #660690
+**Version:** 1.1 · **Date:** 2026-12-23 (1.1: monitoring back on PROD, DR-34) · **Owner:** Md. Rashedul Islam (trainee 30251) · Task #660690
 
 What can fail in FitOps PROD, what brings it back by itself, what the operator does when it does not, and how long it takes. The measured times are in the [Recovery Test Report](08-recovery-test-report.md); the commands are in the [Runbook](06-runbook.md).
 
@@ -38,7 +38,7 @@ Redis holds only a cache and in-flight events; it is not backed up.
 
 | Signal | Who sees it | How |
 | --- | --- | --- |
-| SLO and pod alerts (Alertmanager) | e-mail through SNS | Runbook 4.13. **Off since 22 Dec 18:47** (monitoring scaled to 0 after incident I1) until it is installed again (Test Report F2); the outside probe and CloudWatch still alert |
+| SLO and pod alerts (Alertmanager) | e-mail through SNS | Runbook 4.13. Off from 22 Dec 18:47 (incident I1) until **23 Dec 14:28**, when the installed parts were scaled up again one at a time (DR-34); Grafana runs only when needed |
 | Outside probe and CloudWatch alarms (server status, `StatusCheckFailed_System` with recover action) | e-mail | Runbook 4.16 |
 | Failed backup, export, restore test (CronJob runs) | `kubectl -n fitops-prod get jobs`; Databricks failure e-mail for the report | Runbook 4.15, 4.17, 4.18 |
 | Members report errors | the gym owner tells the operator | — |
@@ -66,7 +66,7 @@ Redis holds only a cache and in-flight events; it is not backed up.
 4. SSM shell: `kubectl -n fitops-prod logs postgres-0 -c fetch-backup` and `... -c postgres | grep restore-if-empty`: the backup date and `errors=0`.
 5. `counts` compared with step 1; `kubectl -n fitops-prod get job exporter-db-user` is Complete (it may show 1–2 failed tries from before PostgreSQL finished its restore; that is expected).
 6. Note the new public IP (`terraform output`); Databricks and S3 need no change.
-7. Monitoring is **not** installed by the rebuild (chart paused, DR-28). Install it only when the app has run calmly for at least 15 min and `free -m` shows more than 1.5 GB available: PR `suspend: false`, watch `free -m` and the node, then PR `suspend: true`. Never install it together with the rebuilt app: on 22 Dec that overloaded the server (Test Report I1).
+7. Monitoring is **not** installed by the rebuild (chart paused, DR-28). Install it only when the app has run calmly for at least 15 min and `free -m` shows more than 1.5 GB available: PR `suspend: false`, watch `free -m` and the node, then PR `suspend: true`. Never install it together with the rebuilt app: on 22 Dec that overloaded the server (Test Report I1). Once installed, scale Grafana to 0 (DR-34).
 
 ## 6. Decisions to escalate
 

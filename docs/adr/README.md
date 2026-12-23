@@ -29,8 +29,14 @@ One file per decision: problem, options, decision, why, consequences. New record
 | [DR-23](0023-ci-aws-access.md) | Jenkins reaches AWS through a CI user that can only assume role-ci | Accepted |
 | [DR-24](0024-trivy-gate.md) | Trivy gate: block HIGH/CRITICAL findings that have a fix | Accepted |
 | [DR-25](0025-release-by-digest-through-git.md) | Releases: one image, pinned by digest in Git, DEV then PROD after approval | Accepted |
+| [DR-26](0026-monitoring-on-the-prod-server.md) | Monitoring: kube-prometheus-stack on the PROD server, UIs only through SSM | Accepted |
+| [DR-27](0027-slo-and-alerting.md) | SLO and alerts: 99 % / p95 500 ms, Prometheus rules, e-mail through SNS | Accepted |
+| [DR-28](0028-pause-helm-upgrades-of-monitoring.md) | Pause Helm upgrades of the monitoring chart; change monitoring without Helm | Accepted, operated as in DR-34 |
 | [DR-29](0029-ci-tool-jenkins.md) | CI tool: Jenkins | Accepted |
-| [DR-30](0030-backups.md) | Backups: pg_dump to S3 plus a daily disk snapshot | Accepted |
+| [DR-30](0030-backups.md) | Backups: pg_dump to S3 plus a daily disk snapshot | Accepted; the snapshot is off (academy policy denies it, update 18 Dec) |
 | [DR-31](0031-daily-report-pipeline.md) | Daily report: incremental export from PROD, medallion job in Databricks | Accepted |
 | [DR-32](0032-restore-if-empty.md) | Restore-if-empty inside PostgreSQL's first start | Accepted |
 | [DR-33](0033-network-policies.md) | Network policies: default deny, app paths only, metadata only for AWS users | Accepted |
+| [DR-34](0034-monitoring-back-on-prod.md) | Monitoring back on PROD: scale the installed parts up one at a time, Grafana only when needed | Accepted |
+| [DR-35](0035-start-stop-schedule.md) | PROD runs only on working days, 07:45 to 19:30 (EventBridge Scheduler) | Accepted |
+| [DR-36](0036-repository-standards.md) | Repository standards: one branch per Redmine task, merge commits, no rewritten history | Accepted |

@@ -1,6 +1,6 @@
 # FitOps Recovery Test Report
 
-**Version:** 1.0 · **Date:** 2026-12-22 · **Tester:** Md. Rashedul Islam (trainee 30251) · Tasks #660689, #660690
+**Version:** 1.1 · **Date:** 2026-12-23 (1.0: 22 Dec; 1.1: D3 note corrected, F2, F3 and F6 closed by DR-34) · **Tester:** Md. Rashedul Islam (trainee 30251) · Tasks #660689, #660690
 
 Measured results of the restore tests, the full rebuild, the failure drills and one real incident on PROD on Tue 22 Dec 2026. The plan they test is the [Recovery Plan](07-recovery-plan.md); the targets come from BRD section 8 and TSD section 12. All times are Dhaka time.
 
@@ -133,7 +133,7 @@ Evidence: RM-660689-07 (recovered), the outputs in this section.
 
 R3: the first scheduled restore test on the rebuilt server, `restore-test-29965740` at 19:00, restored the 18:58 backup in 1.90 s: members 244, payments 170, plans 3, subscriptions 170, bookings 202, sessions 76, trainers 4, all `same`, `problems=0`.
 
-A first D3 attempt at 19:21 did not run (the command block was garbled in the terminal); it was repeated line by line at 19:25.
+A first D3 attempt at 19:21 was incomplete: the generator run `gen-drill-1921` ran and completed, but the scale-to-0 step was lost in a garbled paste, so the worker was never stopped. The drill was repeated line by line at 19:25.
 
 Evidence: RM-660690-01 to RM-660690-08.
 
@@ -142,13 +142,13 @@ Evidence: RM-660690-01 to RM-660690-08.
 | # | Finding | Impact | Action |
 | --- | --- | --- | --- |
 | F1 | The newest-backup lookup read `KeyCount` from a paged listing and got `None`; restore-if-empty would have started PostgreSQL empty after a rebuild | A rebuild would have lost all data without an error | Fixed before the rebuild: one-page listing, any unexpected answer fails (PR #68, `112ca6b`); found by the restore test |
-| F2 | A rebuild does not install monitoring: the chart is paused in Git (DR-28); runbook 4.13 says to un-pause first, the step was missed | No Prometheus alerts after a rebuild, silently | Recovery Plan section 5 step 7 and failure 10; decide how monitoring returns on PROD (below) |
-| F3 | Installing monitoring right after the rebuild overloaded the 4 GB server (I1) | 15 min outage, 46 min degraded, 18:45 backup missed (manual backup at 18:58) | Monitoring stays at 0 on PROD until a decision on 23 Dec: install it alone at a calm time, keep Grafana at 0 unless needed, give the app priority over monitoring, limit Prometheus memory; revisit the swap size |
+| F2 | A rebuild does not install monitoring: the chart is paused in Git (DR-28); runbook 4.13 says to un-pause first, the step was missed | No Prometheus alerts after a rebuild, silently | Recovery Plan section 5 step 7 and failure 10. **Closed 23 Dec:** the calm install is described in DR-34 and runbook 4.9 |
+| F3 | Installing monitoring right after the rebuild overloaded the 4 GB server (I1) | 15 min outage, 46 min degraded, 18:45 backup missed (manual backup at 18:58) | Monitoring stays at 0 on PROD until a decision on 23 Dec: install it alone at a calm time, keep Grafana at 0 unless needed, give the app priority over monitoring, limit Prometheus memory; revisit the swap size. **Closed 23 Dec (DR-34):** parts scaled up one at a time, lowest 997 MB available, Grafana only when needed |
 | F4 | One request failed while a pod was being stopped (D1) | A member may see one error during a rollout or pod loss | Add a short `preStop` pause so the Service stops routing to a pod before it shuts down |
 | F5 | The checked endpoint may be served partly from the Redis cache, so a short database gap may not be visible from outside (D4) | D4 outage may be under-reported | Repeat D4 with a write request (a booking) |
-| F6 | Prometheus alerts are off on PROD since 18:47 (monitoring at 0) | Only the outside probe and CloudWatch alert | Decide and restore on 23 Dec |
+| F6 | Prometheus alerts are off on PROD since 18:47 (monitoring at 0) | Only the outside probe and CloudWatch alert | **Closed 23 Dec 14:28 (DR-34):** 23 of 23 targets up, 12 rules loaded, test alert e-mailed (FIRING 14:40, RESOLVED 14:46) |
 | F7 | In D3, Flux restored the stopped worker (replicas from Git) within about a minute, before the generator finished, so the queue never grew (lag stayed 0) | No events lost, but the "events wait while the worker is down" state was not observed | Good self-healing; to watch the queue grow, suspend the `apps` Kustomization during the drill (runbook 4.14) and resume it after |
 
 ## 7. Conclusion
 
-Backups are proven, not assumed: the restore test passed in the morning and again on its own at 19:00 on the rebuilt server, and it found and stopped a lookup bug that would have lost all data in a rebuild. A full rebuild of PROD from code came back in **6 min 5 s with 0 rows lost** (DR-22 superseded by DR-32). Pod, worker, PostgreSQL, Redis and server failures recovered in 5 s to under 3 min with no data or events lost. The real incident showed the limit of the 4 GB server: monitoring must not start together with a freshly rebuilt app, and until it is reinstalled with care, PROD relies on the outside probe and CloudWatch for alerts.
+Backups are proven, not assumed: the restore test passed in the morning and again on its own at 19:00 on the rebuilt server, and it found and stopped a lookup bug that would have lost all data in a rebuild. A full rebuild of PROD from code came back in **6 min 5 s with 0 rows lost** (DR-22 superseded by DR-32). Pod, worker, PostgreSQL, Redis and server failures recovered in 5 s to under 3 min with no data or events lost. The real incident showed the limit of the 4 GB server: monitoring must not start together with a freshly rebuilt app, and until it was reinstalled with care on 23 Dec (DR-34), PROD relied on the outside probe and CloudWatch for alerts.
