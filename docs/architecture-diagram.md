@@ -14,7 +14,6 @@ flowchart TB
       subgraph k3sdev["k3s · DEV · same manifests, 1 replica"]
         fluxd["Flux"]
         appd["Traefik → FitOps<br/>PostgreSQL · Redis"]
-        mond["Monitoring (small)"]
       end
     end
   end

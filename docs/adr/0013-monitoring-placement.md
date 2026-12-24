@@ -26,3 +26,5 @@
 **Why.** Monitoring must live where PROD lives. In the DEV VM it would stop whenever the laptop is off, need extra public ports on PROD, break every morning when the PROD IP changes, and sit outside the `terraform destroy` / `apply` rebuild. Inside PROD it works whenever PROD runs, exposes nothing, and comes back from Git after a rebuild. CloudWatch and the probe run outside the server, so they still alert when the server, k3s or Prometheus is down. DEV keeps a smaller copy only to test dashboards and alert rules before Flux promotes them.
 
 **Consequences.** About 600 MB of PROD memory goes to monitoring (included in DR-11). No Loki: logs go to CloudWatch, kept 7 days.
+
+**Update (Thu 24 Dec 2026).** DEV runs no monitoring: the DEV VM runs FitOps only (`clusters/dev` has no monitoring), to save laptop memory for Jenkins and k3s. Dashboards and rules are checked on PROD, with Grafana started only when needed (DR-34). TSD section 0 records the change; the architecture picture no longer shows monitoring in DEV.
