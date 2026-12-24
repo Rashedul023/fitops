@@ -169,7 +169,7 @@ PROD **pushes** to Databricks; Databricks never reads AWS. Silver uses `MERGE` o
 
 All alerts end as email through SNS. SLOs: 99% of `/api` requests without a 5xx, and 95% answered in under 500 ms, measured over a rolling window of up to 3 days, the Prometheus retention (DR-27). Logs are JSON, shipped to CloudWatch, kept 7 days.
 
-**Why monitoring runs in PROD, not in the DEV VM:** monitoring from the laptop would mean opening metrics ports on PROD, alerts would stop whenever the laptop sleeps, and PROD would no longer rebuild as one piece. The PROD stack is kept small instead (3-day retention, memory limits, no Loki), and the outside probe covers "what if monitoring itself is down". DEV runs the same stack, smaller, to test dashboards and rules before they reach PROD.
+**Why monitoring runs in PROD, not in the DEV VM:** monitoring from the laptop would mean opening metrics ports on PROD, alerts would stop whenever the laptop sleeps, and PROD would no longer rebuild as one piece. The PROD stack is kept small instead (3-day retention, memory limits, no Loki), and the outside probe covers "what if monitoring itself is down". DEV runs no monitoring (laptop memory); dashboards and rules are checked on PROD, where Grafana is started only when needed (DR-34).
 
 ## 10. Security
 
