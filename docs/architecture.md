@@ -152,7 +152,7 @@ flowchart LR
   gen["Generator CronJob<br/>hourly 09:00–18:00"] --> app["FitOps"] --> pg[("PostgreSQL")]
   pg --> exp["Export CronJob 18:30<br/>rows changed since last export"]
   exp --> raw[("S3 data-raw")]
-  exp --> vol["Databricks volume"] --> job["fitops-daily job<br/>bronze → silver → checks → gold"]
+  exp --> vol["Databricks volume"] --> job["fitops-daily job<br/>bronze → checks → silver → gold"]
   job --> dash["Dashboard for the gym"]
   job -->|checks fail| mail["Failure email"]
 ```

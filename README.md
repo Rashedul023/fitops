@@ -36,6 +36,7 @@ fitops/
 | [Recovery Plan](docs/07-recovery-plan.md) and [Test Report](docs/08-recovery-test-report.md) | What can fail, how it comes back, measured times |
 | [Security Review](docs/09-security-review.md) | Scans, IAM and network review, decisions |
 | [Cost Report](docs/05-cost-report.md) | The bill now and per month |
+| [Release Declaration](docs/10-release-declaration.md) | What v1.0-final is, its digests and the proof |
 | [Decision records](docs/adr/README.md) | DR-1 to DR-36: options, pros and cons, why |
 | [Contributing](CONTRIBUTING.md) | Branches, commits, pull requests |
 
@@ -49,14 +50,43 @@ fitops/
 | `class-service` | Node.js / Express | 8003 | PostgreSQL `classes_db` + Redis cache | Schedule, bookings, check-in |
 | `notification-service` | Python / FastAPI | 8004 | Redis stream + lists | Background worker: sends notifications |
 
+```mermaid
+flowchart TB
+  user(["Member · web browser"])
+  ui["frontend<br/>React UI · nginx routes /api"]
+
+  memberSvc["member-service<br/>FastAPI<br/>sign up, log in, profile"]
+  classSvc["class-service<br/>Express<br/>schedule, bookings, check-in"]
+  planSvc["membership-service<br/>FastAPI<br/>plans, subscriptions, payments"]
+  notifySvc["notification-service<br/>FastAPI · background worker"]
+
+  mdb[("PostgreSQL<br/>members_db")]
+  cdb[("PostgreSQL<br/>classes_db")]
+  cache[("Redis cache")]
+  bdb[("PostgreSQL<br/>billing_db")]
+  stream[["Redis stream<br/>fitops-events"]]
+  lists[("Redis<br/>notification lists")]
+
+  user -->|HTTP| ui
+  ui -->|"/api/auth, /api/members"| memberSvc
+  ui -->|"/api/classes"| classSvc
+  ui -->|"/api/plans, /api/subscriptions"| planSvc
+  ui -->|"/api/notifications"| notifySvc
+
+  classSvc -->|"active plan?<br/>/internal, not public"| planSvc
+
+  memberSvc --> mdb
+  classSvc --> cdb
+  classSvc --> cache
+  planSvc --> bdb
+
+  classSvc -.->|"booking.created<br/>.cancelled · .attended"| stream
+  planSvc -.->|"payment.succeeded"| stream
+  stream -.->|"consumer group<br/>ack after processing"| notifySvc
+  notifySvc --> lists
 ```
-Browser → frontend → /api/auth, /api/members      → member-service       → members_db
-                   → /api/plans, /api/subscriptions → membership-service  → billing_db
-                   → /api/classes                  → class-service        → classes_db
-                                                        │  └─ HTTP: active plan? → membership-service (/internal)
-                                                        └─ XADD fitops-events → Redis → notification-service
-                   → /api/notifications            → notification-service
-```
+
+Solid arrows are requests; dotted arrows are events. Every API call carries the JWT from `member-service`; each service checks it with the shared secret.
 
 - **Own data per service:** one PostgreSQL server, a separate database and user for each service.
 - **Direct call:** class-service asks membership-service `GET /internal/members/{id}/active` before booking.
