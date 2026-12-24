@@ -27,7 +27,7 @@ images:
     digest: sha256:d5cc4d82ae4a7b8765d0850116cf80458ce658001d65fc8c5e4187d531fd2cd3
   - name: fitops/class-service
     newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-class-service
-    digest: sha256:2099a58effa4ee832b163b0552496932add9da859b7ee5f160689d90f5320314
+    digest: sha256:d52a00d0b69881b10d95c55fd617aec176b543cb9595a626fc33659b3d5859a1
   - name: fitops/notification-service
     newName: 072262450408.dkr.ecr.ap-south-1.amazonaws.com/trainee-30251-fitops-ecr-notification-service
     digest: sha256:15d6f8cbe634966f129a8143d4568fdd8f944e9e58c3846190e8dac6b1c9fd4e
