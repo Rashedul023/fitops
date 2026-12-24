@@ -34,10 +34,9 @@ flowchart TB
       subgraph ops["Around the server"]
         direction LR
         ssm[("Parameter Store · secrets")]
-        sched["Scheduler<br/>start 09:00 · stop 18:30"]
+        sched["Scheduler<br/>start 07:45 · stop 19:30"]
         probe["Lambda probe · 5 min"]
         cw["CloudWatch · logs 7 d · alarms"]
-        dlm["DLM · daily snapshot"]
       end
       subgraph vpc["VPC · public subnet · internet gateway · no NAT · no Elastic IP"]
         subgraph ec2["EC2 t3a.medium · SG TCP 80 only · admin via SSM · cloud-init installs k3s + Flux"]
@@ -48,7 +47,7 @@ flowchart TB
             direction LR
             member["member-service<br/>FastAPI · 2 pods"]
             membership["membership-service<br/>FastAPI · 2 pods"]
-            cls["class-service<br/>Node · HPA 2–3"]
+            cls["class-service<br/>Node · HPA 2–4"]
             notif["notification-service<br/>FastAPI · 2 pods"]
           end
           subgraph data["data on EBS gp3 30 GB"]
@@ -60,8 +59,8 @@ flowchart TB
             direction LR
             fluxp["Flux"]
             eso["External Secrets"]
-            jobs["CronJobs<br/>generator · export · backup<br/>restore-if-empty"]
-            mon["Prometheus · Alertmanager · Grafana"]
+            jobs["CronJobs<br/>generator · export · backup<br/>restore test"]
+            mon["Prometheus · Alertmanager<br/>Grafana when needed"]
             cwa["CloudWatch agent"]
           end
         end
@@ -71,8 +70,8 @@ flowchart TB
 
   subgraph dbx["Databricks Free Edition"]
     direction LR
-    vol["Volume"] --> bronze["Bronze"] --> silver["Silver · MERGE"] --> checks{"Checks"}
-    checks -->|pass| gold["Gold"] --> dash["Dashboard"]
+    vol["Volume"] --> bronze["Bronze"] --> checks{"Checks"}
+    checks -->|pass| silver["Silver · MERGE"] --> gold["Gold"] --> dash["Dashboard"]
     checks -->|fail| mail["Email"]
   end
 
@@ -95,5 +94,4 @@ flowchart TB
   cwa --> cw -->|alarms| sns
   probe -->|HTTP check| slb
   sched -->|stop / start| ec2
-  dlm -->|snapshot| data
 ```

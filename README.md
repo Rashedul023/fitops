@@ -10,20 +10,34 @@ Source: own code (written with AI assistance), no open-source application reused
 ```
 fitops/
 ├── frontend/                 React + Vite web UI
-├── services/
-│   ├── member-service/       Python / FastAPI   (metrics.json lists its metrics)
-│   ├── membership-service/   Python / FastAPI
-│   ├── class-service/        Node.js / Express
-│   └── notification-service/ Python / FastAPI
-├── docs/
-│   ├── srs.md                requirements and scope
-│   ├── assumptions.md        Day 1 assumptions
-│   ├── wbs.xlsx              work breakdown, week summary, Day 1 Redmine entries
-│   ├── redmine-guide.md      how tickets are created and kept current
-│   ├── runbook.md            build, run and recover the platform (filled in as it is built)
-│   └── architecture-v1-draft.png
-└── local/                    PostgreSQL + Redis for local development only
+├── services/                 member-, membership-, notification-service (Python / FastAPI), class-service (Node.js / Express)
+├── tools/                    exporter (daily export), generator (realistic gym activity)
+├── deploy/                   Kubernetes: base/ and overlays/{dev,prod}/, read by Flux
+├── clusters/{dev,prod}/      Flux entry points
+├── platform/prod/            External Secrets Operator
+├── monitoring/prod/          kube-prometheus-stack, alert rules, dashboards
+├── infra/terraform/          bootstrap/ (kept) and prod/ (destroyable)
+├── dev/                      DEV VM (Vagrant), Jenkins as code
+├── ci/ + Jenkinsfile         pipeline steps
+├── databricks/               daily report job and dashboard
+├── local/ + compose.yaml     local runs
+├── scripts/                  install, PROD shell, URL, UIs, checks
+└── docs/                     the documents below
 ```
+
+## Documents
+
+| Document | What it is for |
+| --- | --- |
+| [Business Requirements](docs/01-brd.md) | What the business needs and how it is measured |
+| [Technical Specification](docs/04-technical-specification.md) | The platform as built (version 2.0) |
+| [Architecture](docs/architecture.md) | The picture first: how it fits together and why |
+| [Runbook](docs/06-runbook.md) | Daily operation, fixes, releases, rebuild, handover |
+| [Recovery Plan](docs/07-recovery-plan.md) and [Test Report](docs/08-recovery-test-report.md) | What can fail, how it comes back, measured times |
+| [Security Review](docs/09-security-review.md) | Scans, IAM and network review, decisions |
+| [Cost Report](docs/05-cost-report.md) | The bill now and per month |
+| [Decision records](docs/adr/README.md) | DR-1 to DR-36: options, pros and cons, why |
+| [Contributing](CONTRIBUTING.md) | Branches, commits, pull requests |
 
 ## Services
 

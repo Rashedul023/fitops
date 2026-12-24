@@ -886,6 +886,7 @@ Never leave `apps` suspended: check with `flux get kustomizations` that `apps` s
 | Generator job failed | FitOps not up yet at that hour | `kubectl -n fitops-prod logs job/<name>`; the next hour runs again |
 | A new job or connection fails with `Connection refused` or a timeout | No network policy allows that path (DR-33) | Add the path in `deploy/base/network-policies.yaml` or `deploy/overlays/prod/network-policies-prod.yaml` in a PR; check with `netpol-check.sh` (4.19) |
 | A job fails in its first second with `Connection refused`, later runs work | New pods are let through the policies a moment after they start | Make the job wait for its target first (as the backup does with `pg_isready`, DR-33) |
+| frontend shows several restarts after each morning start; previous log `host not found in upstream "member-service"` | nginx resolves the service names once at start; at boot the services are not registered yet, so nginx exits and Kubernetes restarts it until they are | Nothing: it is Ready within a few minutes (seen every start, e.g. 24 Dec 07:46). A later fix: resolve upstreams at request time (`resolver` + variables in the nginx template) |
 | Server slow, swap in use, load above 4 | Memory full (often Grafana, or monitoring starting) | Scale Grafana to 0; if still slow, stop monitoring as in 4.12 (stop rule); Recovery Plan failure 10 |
 
 

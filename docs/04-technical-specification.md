@@ -360,3 +360,4 @@ Holidays: `terraform apply -var holiday=true` the evening before (runbook 4.7).
 | One failed request while a pod stops | Rare error during a rollout | `preStop` pause (Test Report F4) |
 | Up to one working day of data lost if the server is lost unplanned | RPO ≤ 1 working day | Accepted in the BRD |
 | Outbound traffic not limited at the security group | Wider than needed | Ports 443, 22, 80 only (security review F3) |
+| frontend restarts a few times at each start | nginx exits while the services are not yet resolvable; harmless, Ready within minutes (runbook 4.14) | Resolve upstreams at request time in the nginx template |
