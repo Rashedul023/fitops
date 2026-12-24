@@ -16,7 +16,7 @@ const scheduleTimer = setInterval(
 );
 
 const server = app.listen(PORT, () => {
-  log.info(`class-service ${process.env.APP_VERSION || 'dev'} listening on ${PORT}`);
+  log.info(`class-service ${process.env.APP_VERSION || 'dev'} listening on port ${PORT}`);
 });
 
 // Kubernetes sends SIGTERM before stopping a pod: finish open requests, then exit.
