@@ -2,9 +2,9 @@
 
 | | |
 | --- | --- |
-| Version | 1.0 · for Checkpoint 1 (Fri 4 Dec 2026) |
+| Version | 1.1 · updated to the as-built state, Wed 23 Dec 2026 (1.0: design for Checkpoint 1, Fri 4 Dec). Full detail: [Technical Specification 2.0](04-technical-specification.md) |
 | Author | Md. Rashedul Islam |
-| Diagram | [architecture-v1.drawio](architecture-v1.drawio) [architecture.drawio](architecture.drawio) (presentation) · [architecture-diagram.md](architecture-diagram.md) (every connection) |
+| Diagram | [architecture.drawio](architecture.drawio) (presentation) · [architecture-diagram.md](architecture-diagram.md) (every connection) |
 | Related | [Technical Specification](04-technical-specification.md) · [BRD](01-brd.md) · [Project Plan](03-project-plan.md) |
 
 This document explains **how FitOps is put together and why**. The Technical Specification holds the full detail (names, roles, parameters, memory figures); this page is the picture an engineer needs first.
@@ -71,7 +71,7 @@ So DEV really tests the way PROD is built. The script starts with `set -euo pipe
 | Stack | Lives | Contains |
 | --- | --- | --- |
 | `bootstrap` | The whole month | State bucket, ECR repositories, backup and raw-data buckets, SNS topic, CI role |
-| `prod` | Destroyed and rebuilt freely | VPC, subnet, internet gateway, security group, EC2, IAM roles, Scheduler, CloudWatch, snapshot policy, probe |
+| `prod` | Destroyed and rebuilt freely | VPC, subnet, internet gateway, security group, EC2, IAM roles, Scheduler, CloudWatch, probe, snapshot Lambda (schedule off) |
 
 What must survive a rebuild (images, backups, raw data) is in `bootstrap`, so destroying `prod` loses nothing. State is in S3 with native locking. Secret values are never in Terraform; they are written to Parameter Store once by a script.
 
@@ -113,7 +113,7 @@ flowchart LR
 | What | How |
 | --- | --- |
 | Always on | Stateless services run 2 replicas in PROD, so one pod can fail or be replaced while the other serves |
-| Automatic | HorizontalPodAutoscaler on class-service (2–3 pods at 70% CPU), using the metrics-server built into k3s. Shown with a short load test |
+| Automatic | HorizontalPodAutoscaler on class-service (2–4 pods at 70% CPU), using the metrics-server built into k3s. Shown with a short load test |
 | Limits (stated honestly) | One server, so scaling adds pods, not machines; node autoscaling is not possible within the AWS guideline. PostgreSQL and Redis run one instance each: replication does not fit in 4 GB |
 
 ### 7.2 Rolling update without downtime
@@ -139,7 +139,7 @@ Database changes are **additive only** (add columns and tables; remove them in a
 
 | Store | Holds | Protected by |
 | --- | --- | --- |
-| PostgreSQL 17 (StatefulSet, EBS volume) | members, billing, classes | Daily `pg_dump` to S3 (kept 14 days) and daily EBS snapshot (keep 7); restore-if-empty after a rebuild |
+| PostgreSQL 17 (StatefulSet, EBS volume) | members, billing, classes | Daily `pg_dump` to S3 (kept 14 days), restored every evening by the restore test; restore-if-empty after a rebuild. No EBS snapshots: the academy policy denies them (DR-30) |
 | Redis 8 (StatefulSet, append-only file) | Cache and the `fitops-events` stream | Not backed up: it holds only cache and in-flight events |
 | S3 data-raw | Daily exports, never edited | Versioning |
 
@@ -163,11 +163,11 @@ PROD **pushes** to Databricks; Databricks never reads AWS. Silver uses `MERGE` o
 
 | Layer | Runs where | Catches |
 | --- | --- | --- |
-| Prometheus, Alertmanager, Grafana (Helm, through Flux) | Inside PROD | Service errors, latency, crash loops, worker down, failed backups or exports, SLO burn |
+| Prometheus, Alertmanager, Grafana (Helm, through Flux; Grafana started only when needed, DR-34) | Inside PROD | Service errors, latency, crash loops, worker down, failed backups or exports, SLO burn |
 | CloudWatch agent and alarms | On the server, reported to AWS | Disk, memory, instance health (with automatic recover) |
 | Probe Lambda every 5 minutes | Outside the server | The whole site unreachable, even if Prometheus is down |
 
-All alerts end as email through SNS. SLOs: 99% of `/api` requests without a 5xx, and 95% answered in under 500 ms, measured over 7 days in service hours. Logs are JSON, shipped to CloudWatch, kept 7 days.
+All alerts end as email through SNS. SLOs: 99% of `/api` requests without a 5xx, and 95% answered in under 500 ms, measured over a rolling window of up to 3 days, the Prometheus retention (DR-27). Logs are JSON, shipped to CloudWatch, kept 7 days.
 
 **Why monitoring runs in PROD, not in the DEV VM:** monitoring from the laptop would mean opening metrics ports on PROD, alerts would stop whenever the laptop sleeps, and PROD would no longer rebuild as one piece. The PROD stack is kept small instead (3-day retention, memory limits, no Loki), and the outside probe covers "what if monitoring itself is down". DEV runs the same stack, smaller, to test dashboards and rules before they reach PROD.
 
@@ -177,8 +177,8 @@ All alerts end as email through SNS. SLOs: 99% of `/api` requests without a 5xx,
 | --- | --- |
 | Network | Only TCP 80 open. No SSH, no public Kubernetes API, no public metrics; administration through AWS Systems Manager. Network policies inside the cluster: default deny, then only the paths the app needs |
 | Secrets | Parameter Store (SecureString) → External Secrets → Kubernetes Secrets, encrypted at rest by k3s. Nothing secret in Git, images or Terraform state |
-| Identity | One IAM role per job, each with the permissions boundary. Pods get AWS access by role chaining from the node role. Jenkins assumes `role-ci` (ECR and SSM only). IMDSv2 required |
-| Workloads | Non-root containers, no privilege escalation, all capabilities dropped, read-only root filesystem, Pod Security `restricted` |
+| Identity | One IAM role per job, each with the permissions boundary. Pods get AWS access by role chaining from the node role. Jenkins assumes `role-ci` (push to its ECR repositories, find the PROD server). IMDSv2 required; only the four AWS-using pods may reach the metadata (DR-33) |
+| Workloads | Non-root containers, no privilege escalation, all capabilities dropped, read-only root filesystem (all but PostgreSQL and Redis), Pod Security `restricted` |
 | Supply chain | Pinned base images and dependencies; Trivy blocks HIGH and CRITICAL findings; ECR scan on push; same digest from DEV to PROD |
 | Data | Personal data stays in `members_db`; exports and reports carry `member_id` only |
 
@@ -197,7 +197,7 @@ All alerts end as email through SNS. SLOs: 99% of `/api` requests without a 5xx,
 
 ## 12. Key decisions
 
-Each decision has a record in [adr/](adr/README.md) with the options considered, their pros and cons, and why one was chosen.
+Each decision has a record in [adr/](adr/README.md) with the options considered, their pros and cons, and why one was chosen. The first fifteen are below; DR-16 to DR-36 were added while building (list in the [Technical Specification](04-technical-specification.md), section 16).
 
 | # | Decision | Main alternative rejected |
 | --- | --- | --- |
@@ -222,5 +222,5 @@ Each decision has a record in [adr/](adr/README.md) with the options considered,
 - One server: a hardware failure means downtime until the EC2 recover action or a rebuild. Accepted for the budget; the rebuild path is tested.
 - No HTTPS: no domain or certificate may be bought (A-06).
 - The public IP changes at each start (no Elastic IP); `scripts/prod-url.sh` finds the current address by the instance tag.
-- PostgreSQL and Redis are single instances; their protection is backups, snapshots and fast rebuild, not replication.
+- PostgreSQL and Redis are single instances; their protection is the daily backup, the nightly restore test and a fast rebuild (6 min 5 s measured), not replication.
 - CI and DEV run only while the laptop is on.

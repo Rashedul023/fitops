@@ -140,7 +140,7 @@ A checkpoint is done when every task in its week is resolved and the evidence pa
 
 ## 7. Cost plan
 
-PROD runs only in working hours (09:00–18:30, weekdays), which keeps the project at **about $7**; left running 24/7 from 10 to 30 Dec it would be about $17. The detailed estimate is in section 14 of the Technical Specification. Cost is checked against Cost Explorer at CP2 and CP4, and the Cost Report at CP4 replaces the estimate with real figures. Everything on AWS is destroyed on Day 20.
+PROD runs only in working hours (09:00–18:30, weekdays), which keeps the project at **about $7**; left running 24/7 from 10 to 30 Dec it would be about $17. *As built (23 Dec): 07:45–19:30 (DR-35); measured about $3.86 to 22 Dec, about $6.60 to handover ([Cost Report](05-cost-report.md)).* The detailed estimate is in section 14 of the Technical Specification. Cost is checked against Cost Explorer at CP2 and CP4, and the Cost Report at CP4 replaces the estimate with real figures. Everything on AWS is destroyed on Day 20.
 
 ## 8. Communication
 
